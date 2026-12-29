@@ -1,4 +1,5 @@
 <script setup>
+import { ChevronsUpDown } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { applySession, session } from '../lib/session'
@@ -29,9 +30,9 @@ async function signOut() {
 <template>
   <div ref="root" class="account" @keydown.esc="open = false">
     <button type="button" class="account-button" :aria-expanded="open" aria-haspopup="true" :aria-label="`Tài khoản ${label}`" @click="open = !open">
-      <Avatar :src="assetUrl('avatar', session.user.avatar)" />
+      <Avatar :src="assetUrl('avatar', session.user.avatar)" :name="label" />
       <span class="account-name">{{ label }}</span>
-      <span aria-hidden="true">▾</span>
+      <ChevronsUpDown :size="16" :stroke-width="1.5" aria-hidden="true" />
     </button>
     <div v-if="open" class="account-menu">
       <p><strong>{{ label }}</strong></p>

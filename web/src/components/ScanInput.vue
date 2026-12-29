@@ -1,6 +1,7 @@
 <script setup>
 // Keyboard-wedge scanners type the code and press Enter; typing by hand works the same way.
 // The camera stays on between reads, so a stack of books can be shown one after another.
+import { Camera, CameraOff, ScanLine } from '@lucide/vue'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { createDetector } from '../lib/detector'
 
@@ -149,12 +150,13 @@ defineExpose({ focus: () => input.value?.focus() })
 </script>
 
 <template>
-  <div class="scan">
+  <div class="scan scanner">
     <label :for="id" class="scan-label">{{ label }}</label>
     <form class="scan-row" @submit.prevent="submit">
+      <ScanLine class="scan-icon" :size="22" :stroke-width="1.5" aria-hidden="true" />
       <input :id="id" ref="input" v-model="value" class="input mono" maxlength="40" autocomplete="off" spellcheck="false" :placeholder="placeholder" />
       <button type="submit" class="btn">Nhập mã</button>
-      <button type="button" class="btn" :aria-pressed="camera" @click="camera ? stop() : start()">{{ camera ? 'Tắt camera' : 'Camera' }}</button>
+      <button type="button" class="btn" :aria-pressed="camera" @click="camera ? stop() : start()"><component :is="camera ? CameraOff : Camera" :size="16" :stroke-width="1.5" aria-hidden="true" />{{ camera ? 'Tắt camera' : 'Camera' }}</button>
     </form>
     <p v-if="pending" class="hint" role="status">Đang đọc mã…</p>
     <p v-if="cameraMessage" class="field-error" role="alert">{{ cameraMessage }}</p>

@@ -16,7 +16,7 @@ const done = result => `Đăng ký thành công. Email kích hoạt đã đượ
 
 <template>
   <section class="page-form">
-    <h1>Đăng ký tài khoản</h1>
+    <div class="page-head"><h1>Đăng ký tài khoản</h1></div>
     <FormFlow :fields="fields" :submit="submit" save-label="Đăng ký" :done-message="done">
       <template #cancel><RouterLink class="btn" to="/dang-nhap">Đăng nhập</RouterLink></template>
       <template #done><RouterLink class="btn btn-primary" to="/dang-nhap">Đến trang đăng nhập</RouterLink></template>

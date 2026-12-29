@@ -42,7 +42,7 @@ async function save() {
 
 <template>
   <section class="page-form">
-    <h1>Quy định mượn</h1>
+    <div class="page-head"><h1>Quy định mượn</h1></div>
     <StateBlock :loading="!form && !error" :error="error" @retry="load">
       <form v-if="form" class="form" novalidate @submit.prevent="save">
         <p v-if="feedback" class="alert" :class="`alert-${feedback.tone}`" role="status">{{ feedback.text }}</p>

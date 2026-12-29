@@ -1,7 +1,7 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import BookCards from '../components/BookCards.vue'
+import BookCover from '../components/BookCover.vue'
 import { applySession, session } from '../lib/session'
 import { request, SESSION_PATH } from '../services/api'
 
@@ -10,9 +10,15 @@ const form = reactive({ login: '', password: '' })
 const errors = ref({})
 const message = ref('')
 const busy = ref(false)
-const recent = ref([])
+const total = ref(0)
+const covers = ref([])
+// the wall repeats the covers until it is full
+const wall = computed(() => (covers.value.length < 12 ? [] : Array.from({ length: 42 }, (_, i) => covers.value[i % covers.value.length])))
 // only decoration for this page, so a failure just leaves it out
-onMounted(() => request('/api/catalogue').then(data => { recent.value = data.items.slice(0, 6) }).catch(() => {}))
+onMounted(() => Promise.all([1, 2].map(page => request(`/api/catalogue?sort=popular&limit=20&page=${page}`))).then(pages => {
+  total.value = pages[0].total
+  covers.value = [...new Set(pages.flatMap(result => result.items.map(book => book.cover)).filter(Boolean))]
+}).catch(() => {}))
 
 async function submit() {
   busy.value = true
@@ -64,11 +70,8 @@ async function submit() {
       <RouterLink to="/quen-mat-khau">Quên mật khẩu</RouterLink>
       <RouterLink to="/dang-ky">Đăng ký tài khoản</RouterLink>
     </p>
+    <p class="links"><RouterLink to="/tra-cuu">{{ total ? `Tra cứu ${total} đầu sách` : 'Tra cứu sách' }}</RouterLink></p>
   </section>
-  <section v-if="recent.length" class="arrivals">
-    <h2>Sách mới nhập</h2>
-    <BookCards :books="recent" />
-    <p class="links"><RouterLink to="/tra-cuu">Xem tất cả sách</RouterLink></p>
-  </section>
+  <div v-if="wall.length" class="wall-frame" aria-hidden="true"><div class="wall"><BookCover v-for="(cover, index) in wall" :key="index" :cover="cover" /></div></div>
   </div>
 </template>

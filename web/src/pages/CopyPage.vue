@@ -53,7 +53,7 @@ async function send(path, body) {
   <section>
     <StateBlock :loading="loading" :error="error" @retry="load">
       <template v-if="copy">
-        <h1>{{ copy.book_name }} <span class="spine">{{ copy.copy_code }}</span></h1>
+        <div class="page-head"><h1>{{ copy.book_name }} <span class="spine">{{ copy.copy_code }}</span></h1></div>
         <p>
           <span class="tag" :class="`tag-${COPY_STATES[copy.state][1]}`">{{ COPY_STATES[copy.state][0] }}</span>
           <span class="muted"> · {{ CONDITIONS[copy.condition] }} · nhập {{ formatDate(copy.acquired_on) }}</span>

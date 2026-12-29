@@ -1,6 +1,8 @@
 <script setup>
 import { nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BookBand from '../components/BookBand.vue'
+import BookCover from '../components/BookCover.vue'
 import ScanInput from '../components/ScanInput.vue'
 import { CONDITIONS, formatDate, formatDateTime, readerName } from '../lib/format'
 import { query, request } from '../services/api'
@@ -73,8 +75,10 @@ watch(() => route.query.code, code => {
 </script>
 
 <template>
-  <section class="page-form">
-    <h1>Trả sách</h1>
+  <section class="split desk">
+    <div class="pane">
+    <div class="page-head"><h1>Trả sách</h1></div>
+    <div class="window">
     <ScanInput ref="scanner" label="Quét mã sách được trả" placeholder="Mã vạch hoặc mã bản sao" :handler="scan" />
     <label class="check quick">
       <input v-model="quick" type="checkbox" name="quick" @change="current = null; scanner.focus()" />
@@ -82,11 +86,14 @@ watch(() => route.query.code, code => {
     </label>
     <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
 
-    <form v-if="current" class="panel" @submit.prevent="save">
-      <h2>{{ current.copy.book_name }} <span class="spine">{{ current.copy.copy_code }}</span></h2>
+    <form v-if="current" class="band-row" @submit.prevent="save">
+      <BookBand :book-id="current.copy.book_id" :name="current.copy.book_name" />
+      <div class="return-form">
+      <h2>{{ current.copy.book_name }}</h2>
+      <p class="spine">{{ current.copy.copy_code }}</p>
       <template v-if="current.loan">
         <p>{{ readerName(current.loan) }}<br />Mượn {{ formatDate(current.loan.lent_on) }} · hạn {{ formatDate(current.loan.due_on) }}</p>
-        <p v-if="current.loan.late_days" class="text-danger">Trả muộn {{ current.loan.late_days }} ngày.</p>
+        <p v-if="current.loan.late_days" class="tag tag-danger">Trả muộn {{ current.loan.late_days }} ngày</p>
       </template>
       <div v-else class="group">
         <p>Phiếu cũ chưa ghi mã bản. Chọn đúng phiếu của cuốn này:</p>
@@ -108,17 +115,28 @@ watch(() => route.query.code, code => {
         <button type="button" class="btn" :disabled="busy" @click="current = null; scanner.focus()">Hủy</button>
         <button ref="confirm" type="submit" class="btn btn-primary" :disabled="busy || !current.loan">{{ busy ? 'Đang lưu…' : 'Xác nhận trả' }}</button>
       </div>
+      </div>
     </form>
+    <p v-else class="state">Quét cuốn tiếp theo để nhận trả.</p>
+    </div>
+    </div>
 
-    <template v-if="done.length">
-      <h2>Đã nhận trong phiên này ({{ done.length }})</h2>
-      <ul class="plain" aria-live="polite">
+    <aside class="side-panel">
+      <div v-if="current?.copy.shelf" class="big-date"><p>Xếp lại vào kệ</p><strong class="code">{{ current.copy.shelf }}</strong></div>
+      <div class="slip-pane">
+      <h2>{{ done.length ? `Đã nhận trong phiên này (${done.length})` : 'Phiên này chưa nhận cuốn nào' }}</h2>
+      <ul class="plain log" aria-live="polite">
         <li v-for="loan in done" :key="loan.id">
-          <span class="spine">{{ loan.copy_code ?? '—' }}</span> {{ loan.book_name }} · {{ loan.reader_name }}
-          <span v-if="loan.late_days" class="tag tag-warn">Muộn {{ loan.late_days }} ngày</span>
+          <BookCover class="small" :book-id="loan.book_id" />
+          <div>
+            <strong>{{ loan.book_name }}</strong>
+            <small class="sub">{{ loan.reader_name }} · <span class="mono">{{ loan.copy_code ?? '—' }}</span></small>
+            <span v-if="loan.late_days" class="tag tag-warn">Muộn {{ loan.late_days }} ngày</span>
+          </div>
           <p v-if="loan.held_for" class="alert alert-success">Để riêng cuốn này cho {{ readerName(loan.held_for) }}, hạn nhận {{ formatDateTime(loan.held_for.expires_at) }}.</p>
         </li>
       </ul>
-    </template>
+      </div>
+    </aside>
   </section>
 </template>

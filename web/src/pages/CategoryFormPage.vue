@@ -28,7 +28,7 @@ onMounted(async () => {
 
 <template>
   <section class="page-form">
-    <h1>{{ id ? 'Sửa thể loại' : 'Thêm thể loại' }}</h1>
+    <div class="page-head"><h1>{{ id ? 'Sửa thể loại' : 'Thêm thể loại' }}</h1></div>
     <p v-if="!initial" class="state" role="status">Đang tải…</p>
     <FormFlow v-else :fields="fields" :initial="initial" :submit="submit" :save-label="id ? 'Cập nhật' : 'Đăng ký'"
       :done-message="id ? 'Đã lưu thay đổi của thể loại.' : 'Đã thêm thể loại mới.'">

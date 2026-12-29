@@ -20,7 +20,7 @@ onMounted(load)
 
 <template>
   <section class="page-form">
-    <h1>Quy định thư viện</h1>
+    <div class="page-head"><h1>Quy định thư viện</h1></div>
     <StateBlock :loading="!data && !error" :error="error" @retry="load">
       <template v-if="data">
         <table class="table">

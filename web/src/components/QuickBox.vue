@@ -1,4 +1,5 @@
 <script setup>
+import { Search } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { session } from '../lib/session'
@@ -33,8 +34,9 @@ async function submit() {
 }
 
 function shortcut(event) {
-  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
-  if (event.target.closest('input, textarea, select, [contenteditable], dialog')) return
+  const command = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k'
+  if (!command && (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey)) return
+  if (event.target.closest(command ? 'dialog' : 'input, textarea, select, [contenteditable], dialog')) return
   event.preventDefault()
   input.value.focus()
 }
@@ -44,8 +46,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
 
 <template>
   <form class="quickbox" role="search" @submit.prevent="submit">
+    <Search :size="16" :stroke-width="1.5" aria-hidden="true" />
     <input ref="input" v-model="text" class="input" maxlength="100" autocomplete="off"
       aria-label="Quét mã hoặc tìm sách" placeholder="Quét mã hoặc tìm sách" />
-    <kbd aria-hidden="true">/</kbd>
+    <kbd aria-hidden="true">Ctrl K</kbd>
   </form>
 </template>

@@ -63,7 +63,7 @@ const PASSWORD_FIELDS = [['current_password', 'Mật khẩu hiện tại'], ['pa
 
 <template>
   <section class="page-form">
-    <h1>Hồ sơ</h1>
+    <div class="page-head"><h1>Hồ sơ</h1></div>
     <p v-if="loadError" class="alert alert-error" role="alert">{{ loadError }}</p>
     <p v-else-if="!profile" class="state" role="status">Đang tải…</p>
     <template v-else>
@@ -83,7 +83,7 @@ const PASSWORD_FIELDS = [['current_password', 'Mật khẩu hiện tại'], ['pa
         <div class="field">
           <label class="label" for="avatar">Ảnh đại diện</label>
           <div>
-            <Thumb :src="preview || assetUrl('avatar', profile.avatar)" alt="Ảnh đại diện" />
+            <Thumb v-if="preview || profile.avatar" :src="preview || assetUrl('avatar', profile.avatar)" alt="Ảnh đại diện" />
             <input id="avatar" ref="fileInput" type="file" name="avatar" accept=".jpg,.jpeg,.png,.gif" @change="pick" />
             <p v-if="info.errors.avatar" class="field-error">{{ info.errors.avatar }}</p>
           </div>

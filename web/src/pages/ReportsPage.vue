@@ -25,7 +25,7 @@ const link = format => {
 
 <template>
   <section class="page-form">
-    <h1>Báo cáo</h1>
+    <div class="page-head"><h1>Báo cáo</h1></div>
     <form class="form" @submit.prevent>
       <div class="field"><label class="label" for="name">Báo cáo</label>
         <select id="name" v-model="filters.name" class="input"><option v-for="(report, value) in REPORTS" :key="value" :value="value">{{ report[0] }}</option></select></div>

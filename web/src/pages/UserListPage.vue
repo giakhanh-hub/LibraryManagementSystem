@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import Avatar from '../components/Avatar.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
@@ -76,7 +77,7 @@ async function run() {
           <tbody>
             <tr v-for="(user, index) in data.items" :key="user.id">
               <td data-label="STT">{{ (data.page - 1) * data.limit + index + 1 }}</td>
-              <td data-label="Ảnh"><Thumb :src="assetUrl('avatar', user.avatar)" :alt="`Ảnh ${user.name}`" /></td>
+              <td data-label="Ảnh"><Thumb v-if="user.avatar" :src="assetUrl('avatar', user.avatar)" :alt="`Ảnh ${user.name}`" /><Avatar v-else :name="user.name" /></td>
               <td data-label="Mã" class="nowrap">{{ user.member_code || '(chưa cấp)' }}
                 <small class="sub mono">{{ user.card }}</small></td>
               <td data-label="Tên người dùng">{{ user.name }}</td>

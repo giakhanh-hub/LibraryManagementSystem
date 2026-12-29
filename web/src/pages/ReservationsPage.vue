@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import BookCover from '../components/BookCover.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
@@ -29,7 +30,7 @@ async function cancel() {
 
 <template>
   <section>
-    <h1>Đặt trước</h1>
+    <div class="page-head"><h1>Đặt trước</h1></div>
     <form class="filters" @submit.prevent="search">
       <label>Tìm<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên sách, tên hoặc mã bạn đọc" /></label>
       <label>Trạng thái
@@ -48,7 +49,7 @@ async function cancel() {
           <thead><tr><th>Sách</th><th>Bạn đọc</th><th>Đặt lúc</th><th>Trạng thái</th><th>Bản giữ</th><th>Thao tác</th></tr></thead>
           <tbody>
             <tr v-for="item in data.items" :key="item.id">
-              <td data-label="Sách">{{ item.book_name }}</td>
+              <td data-label="Sách"><div class="with-cover"><BookCover class="small" :book-id="item.book_id" /><div>{{ item.book_name }}</div></div></td>
               <td data-label="Bạn đọc">{{ readerName(item) }}</td>
               <td data-label="Đặt lúc" class="nowrap">{{ formatDateTime(item.created_at) }}</td>
               <td data-label="Trạng thái">

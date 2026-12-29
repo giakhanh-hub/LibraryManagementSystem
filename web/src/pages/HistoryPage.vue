@@ -78,7 +78,7 @@ async function openDetail(item) {
 
 <template>
   <section>
-    <h1>Lịch sử mượn</h1>
+    <div class="page-head"><h1>Lịch sử mượn</h1></div>
     <form class="filters" novalidate @submit.prevent="search">
       <label>Sách<input v-model="filters.book" name="book" class="input" maxlength="100" placeholder="Tên sách hoặc ISBN" /></label>
       <label>Bạn đọc<input v-model="filters.reader" name="reader" class="input" maxlength="100" placeholder="Mã hoặc tên" /></label>

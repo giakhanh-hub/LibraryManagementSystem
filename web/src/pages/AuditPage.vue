@@ -23,7 +23,7 @@ const actor = row => row.actor_name ?? (row.actor_type === 'system' ? 'Hệ th�
 
 <template>
   <section>
-    <h1>Nhật ký hoạt động</h1>
+    <div class="page-head"><h1>Nhật ký hoạt động</h1></div>
     <form class="filters" @submit.prevent="search">
       <label>Nhóm
         <select v-model="filters.action" name="action" class="input" @change="search">

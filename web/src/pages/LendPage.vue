@@ -1,6 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import Avatar from '../components/Avatar.vue'
+import BookCover from '../components/BookCover.vue'
+import BookSpine from '../components/BookSpine.vue'
 import ScanInput from '../components/ScanInput.vue'
 import { COPY_STATES, addDays, formatDate, formatDateTime, readerName, today } from '../lib/format'
 import { query, request } from '../services/api'
@@ -118,6 +121,7 @@ function restart() {
   sent = { content: '', id: '' }
 }
 const print = () => window.print()
+const weekday = date => new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long' }).format(new Date(date))
 
 // a card read in the top bar arrives as ?reader=
 watch(() => route.query.reader, code => {
@@ -129,13 +133,11 @@ watch(() => route.query.reader, code => {
 </script>
 
 <template>
-  <section>
-    <h1>Mượn sách</h1>
-
-    <template v-if="slip">
+  <section v-if="slip" class="slip-page">
+      <div class="page-head"><h1>Mượn sách</h1></div>
       <p class="alert alert-success no-print" role="status">Đã cho {{ slip.reader_name }} mượn {{ slip.items.length }} cuốn.</p>
       <div class="panel slip">
-        <h2>Phiếu mượn</h2>
+        <div class="big-date"><p>Phiếu mượn, trả trước</p><strong>{{ formatDate(slip.due_on).slice(0, 5) }}</strong><p>{{ weekday(slip.due_on) }}, {{ slip.due_on.slice(0, 4) }}</p></div>
         <p>{{ readerName(slip) }} ({{ slip.type_label }})<br />Ngày mượn {{ formatDate(slip.lent_on) }} · Hạn trả <strong>{{ formatDate(slip.due_on) }}</strong></p>
         <table class="table">
           <thead><tr><th>Số phiếu</th><th>Sách</th><th>Mã bản</th></tr></thead>
@@ -154,10 +156,11 @@ watch(() => route.query.reader, code => {
         <RouterLink class="btn" to="/so-muon-tra">Sổ mượn – trả</RouterLink>
         <button type="button" class="btn btn-primary" autofocus @click="restart">Lượt mượn mới</button>
       </div>
-    </template>
-
-    <div v-else class="desk">
-      <div>
+  </section>
+  <section v-else class="split desk">
+    <div class="pane">
+      <div class="page-head"><h1>Mượn sách</h1></div>
+      <div class="window">
         <ScanInput ref="scanner" :label="member ? 'Quét mã sách' : 'Quét thẻ bạn đọc'" :placeholder="member ? 'Mã vạch hoặc mã bản sao' : 'Mã thẻ hoặc mã bạn đọc'" :handler="scan" />
         <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
 
@@ -172,15 +175,16 @@ watch(() => route.query.reader, code => {
           </ul>
         </div>
 
+        <p v-if="member && !basket.length" class="state">Chưa có sách trong phiếu. Quét mã dán trên từng cuốn.</p>
         <template v-if="basket.length">
           <h2>Sách đang chọn ({{ basket.length }})</h2>
           <table class="table">
             <thead><tr><th>Sách</th><th>Mã bản</th><th>Kệ</th><th>Thao tác</th></tr></thead>
             <tbody>
               <tr v-for="(copy, index) in basket" :key="copy.id">
-                <td data-label="Sách">{{ copy.book_name }}<small class="sub">{{ copy.author }}</small></td>
+                <td data-label="Sách"><div class="with-cover"><BookCover class="small" :book-id="copy.book_id" /><div><strong>{{ copy.book_name }}</strong><small class="sub">{{ copy.author }}</small></div></div></td>
                 <td data-label="Mã bản"><span class="spine">{{ copy.copy_code }}</span></td>
-                <td data-label="Kệ">{{ copy.shelf || '—' }}</td>
+                <td data-label="Kệ"><span class="spine">{{ copy.shelf || '—' }}</span></td>
                 <td class="row-actions"><button type="button" class="btn btn-sm" :aria-label="`Bỏ ${copy.copy_code}`" @click="basket.splice(index, 1)">Bỏ</button></td>
               </tr>
             </tbody>
@@ -188,12 +192,20 @@ watch(() => route.query.reader, code => {
         </template>
         <p v-if="errors.copy_ids" class="field-error" role="alert">{{ errors.copy_ids }}</p>
       </div>
+    </div>
 
-      <aside class="panel">
+    <aside class="side-panel">
+      <div v-if="member && dueOn" class="big-date">
+        <p>Trả trước</p><strong>{{ formatDate(dueOn).slice(0, 5) }}</strong><p>{{ weekday(dueOn) }}, {{ dueOn.slice(0, 4) }}</p>
+        <ul v-if="basket.length" class="spines"><BookSpine v-for="copy in basket" :key="copy.id" :book-id="copy.book_id" :name="copy.book_name"><span>{{ copy.shelf }}</span></BookSpine></ul>
+      </div>
+      <div class="slip-pane">
         <template v-if="member">
-          <h2>{{ member.name }}</h2>
-          <p class="muted">{{ member.member_code ?? 'Chưa cấp mã' }} · {{ member.type_label }}</p>
-          <p>Đang giữ {{ member.open_count }}/{{ member.max_books }} cuốn<template v-if="!warning">, còn chọn được {{ Math.max(left, 0) }}</template></p>
+          <div class="person"><Avatar :name="member.name" /><p>{{ member.name }}<small>{{ member.member_code ?? 'Chưa cấp mã' }} · {{ member.type_label }}</small></p></div>
+          <div class="quota">
+            <template v-if="member.max_books <= 10"><i v-for="n in member.max_books" :key="n" :class="{ taken: n <= member.open_count, picked: n > member.open_count && n <= member.open_count + basket.length }"></i></template>
+            <span>Đang giữ {{ member.open_count }}/{{ member.max_books }} cuốn<template v-if="!warning">, còn chọn được {{ Math.max(left, 0) }}</template></span>
+          </div>
           <p v-if="warning" class="alert alert-error">{{ warning }}</p>
           <p v-if="errors.member_id" class="field-error" role="alert">{{ errors.member_id }}</p>
           <template v-if="member.holds.length">
@@ -203,7 +215,7 @@ watch(() => route.query.reader, code => {
                 <small class="sub">đến {{ formatDateTime(hold.expires_at) }}</small></li>
             </ul>
           </template>
-          <button type="button" class="link" @click="restart">Đổi bạn đọc</button>
+          <p><button type="button" class="link" @click="restart">Đổi bạn đọc</button></p>
           <div class="group">
             <label for="due">Hạn trả</label>
             <input id="due" v-model="dueOn" type="date" class="input" :min="addDays(today(), 1)" :max="latestDue" :aria-invalid="!!errors.due_on" />
@@ -220,7 +232,7 @@ watch(() => route.query.reader, code => {
           </button>
         </template>
         <p v-else class="muted">Quét thẻ hoặc tìm bạn đọc để bắt đầu.</p>
-      </aside>
-    </div>
+      </div>
+    </aside>
   </section>
 </template>

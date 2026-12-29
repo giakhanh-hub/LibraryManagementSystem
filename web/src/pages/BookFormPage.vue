@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FormFlow from '../components/FormFlow.vue'
+import { forgetCover } from '../lib/books'
 import { formData } from '../lib/forms'
 import { assetUrl, request } from '../services/api'
 
@@ -26,7 +27,10 @@ const fields = computed(() => [
   { name: 'keywords', label: 'Từ khóa', hint: 'Cách nhau bằng dấu phẩy, dùng cho tìm kiếm và gợi ý.' },
   { name: 'description', label: 'Mô tả', type: 'textarea' },
 ])
-const submit = (values, check) => request(url + (check ? '?check=1' : ''), { method: 'POST', body: formData(values) })
+const submit = (values, check) => {
+  if (!check && id) forgetCover(Number(id))
+  return request(url + (check ? '?check=1' : ''), { method: 'POST', body: formData(values) })
+}
 
 onMounted(async () => {
   try {
@@ -42,7 +46,7 @@ onMounted(async () => {
 
 <template>
   <section class="page-form">
-    <h1>{{ id ? 'Sửa sách' : 'Thêm sách' }}</h1>
+    <div class="page-head"><h1>{{ id ? 'Sửa sách' : 'Thêm sách' }}</h1></div>
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
     <p v-else-if="!categories" class="state" role="status">Đang tải…</p>
     <FormFlow v-else :fields="fields" :initial="book ?? {}" :submit="submit" :save-label="id ? 'Cập nhật' : 'Đăng ký'"

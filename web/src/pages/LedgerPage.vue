@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import BookCover from '../components/BookCover.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
@@ -66,11 +67,10 @@ async function run() {
       <template v-if="data">
         <p class="count">Số phiếu tìm thấy: <strong>{{ data.total }}</strong></p>
         <table class="table">
-          <thead><tr><th>STT</th><th>Sách</th><th>Bạn đọc</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả</th><th class="num">Gia hạn</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th>Sách</th><th>Bạn đọc</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả</th><th class="num">Gia hạn</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
           <tbody>
-            <tr v-for="(loan, index) in data.items" :key="loan.id">
-              <td data-label="STT">{{ (data.page - 1) * data.limit + index + 1 }}</td>
-              <td data-label="Sách">{{ loan.book_name }}<small v-if="loan.copy_code" class="sub mono">{{ loan.copy_code }}</small></td>
+            <tr v-for="loan in data.items" :key="loan.id">
+              <td data-label="Sách"><div class="with-cover"><BookCover class="small" :book-id="loan.book_id" /><div>{{ loan.book_name }}<small v-if="loan.copy_code" class="sub mono">{{ loan.copy_code }}</small></div></div></td>
               <td data-label="Bạn đọc">{{ readerName(loan) }}</td>
               <td data-label="Ngày mượn" class="nowrap">{{ formatDate(loan.lent_on) }}</td>
               <td data-label="Hạn trả" class="nowrap">{{ formatDate(loan.due_on) }}</td>

@@ -1,4 +1,6 @@
 <script setup>
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
+
 defineProps({ data: { type: Object, required: true }, sizes: { type: Boolean, default: true } })
 defineEmits(['page', 'limit'])
 </script>
@@ -13,8 +15,8 @@ defineEmits(['page', 'limit'])
     </label>
     <span>Trang {{ data.page }} / {{ data.total_pages }}</span>
     <span class="pager-buttons">
-      <button type="button" class="btn btn-sm" :disabled="data.page <= 1" @click="$emit('page', data.page - 1)">Trước</button>
-      <button type="button" class="btn btn-sm" :disabled="data.page >= data.total_pages" @click="$emit('page', data.page + 1)">Sau</button>
+      <button type="button" class="btn btn-sm" :disabled="data.page <= 1" @click="$emit('page', data.page - 1)"><ChevronLeft :size="16" :stroke-width="1.5" aria-hidden="true" />Trước</button>
+      <button type="button" class="btn btn-sm" :disabled="data.page >= data.total_pages" @click="$emit('page', data.page + 1)">Sau<ChevronRight :size="16" :stroke-width="1.5" aria-hidden="true" /></button>
     </span>
   </div>
 </template>
