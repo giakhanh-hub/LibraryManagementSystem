@@ -1,6 +1,7 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import BookCards from '../components/BookCards.vue'
 import { applySession, session } from '../lib/session'
 import { request, SESSION_PATH } from '../services/api'
 
@@ -9,6 +10,9 @@ const form = reactive({ login: '', password: '' })
 const errors = ref({})
 const message = ref('')
 const busy = ref(false)
+const recent = ref([])
+// only decoration for this page, so a failure just leaves it out
+onMounted(() => request('/api/catalogue').then(data => { recent.value = data.items.slice(0, 6) }).catch(() => {}))
 
 async function submit() {
   busy.value = true
@@ -28,7 +32,8 @@ async function submit() {
 </script>
 
 <template>
-  <section class="page-narrow">
+  <div class="welcome">
+  <section class="signin">
     <h1>Đăng nhập</h1>
     <p v-if="$route.query.denied" class="alert alert-error" role="alert">Bạn không có quyền truy cập chức năng đó. Hãy đăng nhập bằng tài khoản phù hợp.</p>
     <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
@@ -55,4 +60,10 @@ async function submit() {
       <RouterLink to="/dang-ky">Đăng ký tài khoản</RouterLink>
     </p>
   </section>
+  <section v-if="recent.length" class="arrivals">
+    <h2>Sách mới nhập</h2>
+    <BookCards :books="recent" />
+    <p class="links"><RouterLink to="/tra-cuu">Xem tất cả sách</RouterLink></p>
+  </section>
+  </div>
 </template>

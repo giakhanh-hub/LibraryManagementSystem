@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { request } from './services/api'
 import { useRoute, useRouter } from 'vue-router'
 import AccountMenu from './components/AccountMenu.vue'
+import QuickBox from './components/QuickBox.vue'
 import { session } from './lib/session'
 
 const MENUS = {
@@ -43,7 +44,11 @@ const reload = () => window.location.reload()
   <div v-else class="shell" :class="{ 'with-sidebar': session.user }">
     <header class="topbar">
       <button v-if="session.user" type="button" class="btn menu-toggle" :aria-expanded="open" aria-controls="sidebar" @click="open = !open">Menu</button>
-      <RouterLink class="brand" to="/">Thư viện</RouterLink>
+      <RouterLink class="brand" to="/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="4.5" height="16" rx="1" /><rect x="9.5" y="3" width="4.5" height="18" rx="1" /><rect x="16.2" y="6.4" width="4.5" height="15" rx="1" transform="rotate(-12 18.45 13.9)" /></svg>
+        Thư viện
+      </RouterLink>
+      <QuickBox v-if="session.user?.role === 'admin'" />
       <div class="topbar-right">
         <AccountMenu v-if="session.user" />
         <template v-else>

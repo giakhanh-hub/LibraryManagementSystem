@@ -432,6 +432,35 @@ describe('librarian', () => {
     await see('Ngày bắt đầu không được sau ngày kết thúc.')
   })
 
+  test('opens the right screen from the lookup box in the top bar', async () => {
+    await goto('/')
+    await page.locator('main h1').waitFor()
+    // the desk pages keep the focus in their own scan field, so go to the box itself
+    const box = page.getByRole('textbox', { name: 'Quét mã hoặc tìm sách' })
+    const lookup = async code => {
+      await box.fill(code)
+      await box.press('Enter')
+    }
+    const card = value("SELECT member_code FROM members WHERE state = 'active' AND member_code IS NOT NULL ORDER BY id LIMIT 1")
+    await page.keyboard.press('/')
+    await page.locator('.quickbox input:focus').waitFor()
+    await lookup(card)
+    await page.getByRole('heading', { name: 'Mượn sách' }).waitFor()
+    await page.locator('aside').getByText(card).waitFor()
+
+    const lent = value('SELECT c.barcode FROM loans l JOIN book_copies c ON c.id = l.copy_id WHERE l.returned_on IS NULL ORDER BY l.id LIMIT 1')
+    await lookup(lent)
+    await button('Xác nhận trả').waitFor()
+    await see(value('SELECT copy_code FROM book_copies WHERE barcode = ?', [lent]))
+
+    await lookup(freeCopy(1))
+    await page.waitForURL(/#\/ban-sao\/\d+$/)
+
+    await lookup('MySQL')
+    await see('Số sách tìm thấy: 1')
+    assert.match(page.url(), /#\/sach\?q=MySQL$/)
+  })
+
   test('signs out', async () => {
     await page.locator('.account-button').click()
     await button('Đăng xuất').click()

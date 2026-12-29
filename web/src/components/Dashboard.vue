@@ -33,17 +33,44 @@ const share = (value, list, key) => `${Math.round((100 * value) / Math.max(1, ..
 </script>
 
 <template>
-  <h2>Hiện tại</h2>
   <StateBlock :loading="loading" :error="error" @retry="load">
     <template v-if="data">
+      <div class="today">
+        <section>
+          <h2>Cần xử lý</h2>
+          <ul class="tasks">
+            <li><RouterLink :to="{ name: 'ledger', query: { status: 'overdue' } }">
+              <strong :class="{ 'text-danger': data.overdue }">{{ data.overdue }}</strong><span>phiếu quá hạn</span></RouterLink></li>
+            <li><RouterLink :to="{ name: 'ledger', query: { status: 'borrowing' } }">
+              <strong>{{ data.due_soon }}</strong><span>phiếu đến hạn trong {{ data.due_soon_days }} ngày</span></RouterLink></li>
+            <li><RouterLink to="/dat-truoc">
+              <strong>{{ data.reservations }}</strong><span>yêu cầu đặt trước</span></RouterLink></li>
+            <li><RouterLink :to="{ name: 'copies', query: { state: 'maintenance' } }">
+              <strong>{{ data.damaged_or_lost }}</strong><span>bản hỏng, bảo trì hoặc mất</span></RouterLink></li>
+          </ul>
+        </section>
+        <section class="today-late">
+          <h2>Phiếu quá hạn lâu nhất</h2>
+          <p v-if="!data.longest_overdue.length" class="state">Không có phiếu quá hạn.</p>
+          <table v-else class="table">
+            <thead><tr><th>Bạn đọc</th><th>Sách</th><th>Hạn trả</th><th class="num">Quá hạn</th></tr></thead>
+            <tbody>
+              <tr v-for="loan in data.longest_overdue" :key="loan.id">
+                <td data-label="Bạn đọc">{{ readerName(loan) }}</td>
+                <td data-label="Sách">{{ loan.book_name }}</td>
+                <td data-label="Hạn trả">{{ formatDate(loan.due_on) }}</td>
+                <td data-label="Quá hạn" class="num text-danger nowrap">{{ loan.late_days }} ngày</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <h2>Kho sách</h2>
       <dl class="figures">
         <div><dt>Đầu sách</dt><dd>{{ data.titles }}</dd><dd class="sub">{{ data.copies }} bản đang quản lý</dd></div>
         <div><dt>Còn trên kệ</dt><dd>{{ data.available }}</dd><dd class="sub">bản có thể mượn</dd></div>
-        <div><dt>Đang được mượn</dt><dd>{{ data.borrowed }}</dd><dd class="sub">{{ data.due_soon }} đến hạn trong {{ data.due_soon_days }} ngày</dd></div>
-        <div><dt>Quá hạn</dt><dd :class="{ 'text-danger': data.overdue }">{{ data.overdue }}</dd>
-          <dd class="sub"><RouterLink :to="{ name: 'ledger', query: { status: 'overdue' } }">Xem phiếu quá hạn</RouterLink></dd></div>
-        <div><dt>Hỏng, bảo trì, mất</dt><dd>{{ data.damaged_or_lost }}</dd><dd class="sub"><RouterLink :to="{ name: 'copies', query: { state: 'maintenance' } }">Bản đang bảo trì</RouterLink></dd></div>
-        <div><dt>Yêu cầu đặt trước</dt><dd>{{ data.reservations }}</dd><dd class="sub"><RouterLink to="/dat-truoc">Xem hàng chờ</RouterLink></dd></div>
+        <div><dt>Đang được mượn</dt><dd>{{ data.borrowed }}</dd><dd class="sub">bản đang ở ngoài thư viện</dd></div>
       </dl>
 
       <h2>Trong khoảng thời gian</h2>
@@ -89,20 +116,6 @@ const share = (value, list, key) => `${Math.round((100 * value) / Math.max(1, ..
           </div>
         </section>
       </div>
-
-      <h2>Phiếu quá hạn lâu nhất</h2>
-      <p v-if="!data.longest_overdue.length" class="state">Không có phiếu quá hạn.</p>
-      <table v-else class="table">
-        <thead><tr><th>Bạn đọc</th><th>Sách</th><th>Hạn trả</th><th class="num">Quá hạn</th></tr></thead>
-        <tbody>
-          <tr v-for="loan in data.longest_overdue" :key="loan.id">
-            <td data-label="Bạn đọc">{{ readerName(loan) }}</td>
-            <td data-label="Sách">{{ loan.book_name }}</td>
-            <td data-label="Hạn trả">{{ formatDate(loan.due_on) }}</td>
-            <td data-label="Quá hạn" class="num text-danger">{{ loan.late_days }} ngày</td>
-          </tr>
-        </tbody>
-      </table>
     </template>
   </StateBlock>
 </template>

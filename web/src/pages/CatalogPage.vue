@@ -88,34 +88,38 @@ const availability = book => book.available
     <StateBlock :loading="loading" :error="error" :empty="data?.total === 0" empty-text="Không tìm thấy sách phù hợp. Hãy thử từ khóa ngắn hơn hoặc bỏ bớt bộ lọc." @retry="reload">
       <template v-if="data">
         <p class="count">Số sách tìm thấy: <strong>{{ data.total }}</strong></p>
-        <table class="table">
-          <thead><tr><th>Ảnh bìa</th><th>Tên sách</th><th>Tác giả</th><th>Thể loại</th><th>Vị trí kệ</th><th>Tình trạng</th></tr></thead>
-          <tbody>
-            <tr v-for="book in data.items" :key="book.id">
-              <td data-label="Ảnh bìa"><Thumb :src="assetUrl('cover', book.cover)" :alt="`Bìa ${book.name}`" /></td>
-              <td data-label="Tên sách"><button type="button" class="link" @click="open(book.id)">{{ book.name }}</button></td>
-              <td data-label="Tác giả">{{ book.author }}</td>
-              <td data-label="Thể loại">{{ book.category_name }}</td>
-              <td data-label="Vị trí kệ"><span v-if="book.shelves" class="spine">{{ book.shelves }}</span><template v-else>—</template></td>
-              <td data-label="Tình trạng"><span class="tag" :class="book.available ? 'tag-ok' : 'tag-muted'">{{ availability(book) }}</span></td>
-            </tr>
-          </tbody>
-        </table>
+        <ul class="results">
+          <li v-for="book in data.items" :key="book.id">
+            <Thumb :src="assetUrl('cover', book.cover)" :alt="`Bìa ${book.name}`" />
+            <div class="result-main">
+              <button type="button" class="link book-title" @click="open(book.id)">{{ book.name }}</button>
+              <p class="muted">{{ book.author }} · {{ book.category_name }}</p>
+            </div>
+            <div class="result-side">
+              <span class="tag" :class="book.available ? 'tag-ok' : 'tag-muted'">{{ availability(book) }}</span>
+              <span v-if="book.shelves" class="spine" :aria-label="`Kệ ${book.shelves}`">{{ book.shelves }}</span>
+            </div>
+          </li>
+        </ul>
         <Pager :data="data" @page="setPage" @limit="setLimit" />
       </template>
     </StateBlock>
 
     <AppModal v-if="detail" :key="detail.id" title="Chi tiết sách" wide @close="close">
-      <img v-if="detail.cover" class="image-full detail-cover" :src="assetUrl('cover', detail.cover)" :alt="`Bìa ${detail.name}`" />
-      <dl class="summary">
-        <dt>Tên sách</dt><dd>{{ detail.name }}</dd>
-        <dt>Tác giả</dt><dd>{{ detail.author }}</dd>
-        <dt>ISBN</dt><dd>{{ detail.isbn || '—' }}</dd>
-        <dt>Thể loại</dt><dd>{{ detail.category_name }}</dd>
-        <dt>Nhà xuất bản</dt><dd>{{ [detail.publisher, detail.year].filter(Boolean).join(', ') || '—' }}</dd>
-        <dt>Mô tả</dt><dd class="pre">{{ detail.description || '—' }}</dd>
-        <dt>Tình trạng</dt><dd>{{ availability(detail) }}<template v-if="detail.waiting"> · {{ detail.waiting }} người đang chờ</template></dd>
-      </dl>
+      <div class="book-detail">
+        <img v-if="detail.cover" class="detail-cover" :src="assetUrl('cover', detail.cover)" :alt="`Bìa ${detail.name}`" />
+        <div>
+          <h3>{{ detail.name }}</h3>
+          <p class="muted">{{ detail.author }}</p>
+          <p>{{ availability(detail) }}<template v-if="detail.waiting"> · {{ detail.waiting }} người đang chờ</template></p>
+          <p v-if="detail.description" class="pre">{{ detail.description }}</p>
+          <dl class="summary">
+            <dt>ISBN</dt><dd>{{ detail.isbn || '—' }}</dd>
+            <dt>Thể loại</dt><dd>{{ detail.category_name }}</dd>
+            <dt>Nhà xuất bản</dt><dd>{{ [detail.publisher, detail.year].filter(Boolean).join(', ') || '—' }}</dd>
+          </dl>
+        </div>
+      </div>
       <ul v-if="detail.copies.length" class="plain">
         <li v-for="copy in detail.copies" :key="copy.copy_code">
           <span class="spine">{{ copy.shelf || copy.copy_code }}</span> {{ copy.copy_code }} · {{ COPY_STATES[copy.state][0] }}

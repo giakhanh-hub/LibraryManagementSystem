@@ -1,11 +1,14 @@
 <script setup>
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ScanInput from '../components/ScanInput.vue'
 import { CONDITIONS, formatDate, formatDateTime, readerName } from '../lib/format'
 import { query, request } from '../services/api'
 
 const RESULTS = { good: CONDITIONS.good, worn: CONDITIONS.worn, damaged: CONDITIONS.damaged, lost: 'Bạn đọc báo mất' }
 
+const route = useRoute()
+const router = useRouter()
 const current = ref(null)
 const condition = ref('good')
 const note = ref('')
@@ -60,6 +63,13 @@ async function save() {
     busy.value = false
   }
 }
+
+// a copy read in the top bar arrives as ?code=
+watch(() => route.query.code, code => {
+  if (!code) return
+  router.replace({ query: {} })
+  scan(String(code))
+}, { immediate: true })
 </script>
 
 <template>

@@ -1,10 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ScanInput from '../components/ScanInput.vue'
 import { COPY_STATES, addDays, formatDate, formatDateTime, readerName, today } from '../lib/format'
 import { query, request } from '../services/api'
 
 const NOTE_LIMIT = 500
+const route = useRoute()
+const router = useRouter()
 
 const member = ref(null)
 const basket = ref([])
@@ -112,6 +115,14 @@ function restart() {
   requestId = crypto.randomUUID()
 }
 const print = () => window.print()
+
+// a card read in the top bar arrives as ?reader=
+watch(() => route.query.reader, code => {
+  if (!code) return
+  router.replace({ query: {} })
+  if (slip.value) restart()
+  scan(String(code))
+}, { immediate: true })
 </script>
 
 <template>
