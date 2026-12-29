@@ -4,6 +4,7 @@ import { applySession, session } from '../lib/session'
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 export const SESSION_PATH = '/api/session'
+export const apiUrl = path => BASE + path
 export const assetUrl = (folder, name) => (name ? `${BASE}/files/${folder}/${name}` : '')
 
 export function query(values) {

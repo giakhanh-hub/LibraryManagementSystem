@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import { COPY_STATES } from '../lib/format'
-import { assetUrl, query } from '../services/api'
+import { apiUrl, query } from '../services/api'
 
 const REPORTS = {
   catalogue: ['Danh mục sách', ['q', 'status']],
@@ -19,7 +19,7 @@ const shown = computed(() => REPORTS[filters.name][1])
 const link = format => {
   const values = { name: filters.name, format }
   for (const key of shown.value) values[key] = key === 'status' && filters[key] ? [filters[key]] : filters[key]
-  return assetUrl('', '') + `/api/reports${query(values)}`
+  return apiUrl(`/api/reports${query(values)}`)
 }
 </script>
 
