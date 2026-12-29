@@ -1,7 +1,7 @@
 // Generates the demo book covers (all titles are made up).
 // node db/demo/make-covers.mjs  (run npm install in web first)
 import { createRequire } from 'node:module'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const require = createRequire(new URL('../../web/package.json', import.meta.url))
@@ -80,6 +80,20 @@ function page([title, author, motif, paper, ink, first, second, serif, titleFirs
     p { margin: 0; font-size: 26px; }
   </style>${titleFirst ? `<header>${heading}</header>${drawing}` : `${drawing}<header>${heading}</header>`}`
 }
+
+// books 25 onwards reuse the drawings with other colours
+const palettes = [['#2d3561', '#ffffff', '#c8d1ff', '#f2b134'], ['#f1eee6', '#1d3b44', '#1d6f7a', '#e8a33d'], ['#f4d35e', '#22223b', '#d1495b', '#30638e'],
+  ['#16473a', '#f6f1e4', '#d9a441', '#e76f51'], ['#cfe3e0', '#1e3d3a', '#2f6f68', '#e07a5f'], ['#5c2a35', '#f7eee3', '#8a7f78', '#e9c46a'],
+  ['#fdfaf3', '#232323', '#7a9e9f', '#d1495b'], ['#31435a', '#f0ece2', '#f0ece2', '#9fb8d0'], ['#e6e1f0', '#2e2447', '#4a3b78', '#e59500'], ['#8fae9b', '#14281f', '#1f4435', '#b5482f']]
+const motifs = { CNTT: ['braces', 'table', 'windows', 'branches'], TNMT: ['plants', 'birds', 'river'], TOAN: ['dice', 'chart', 'shapes'],
+  TAICHINH: ['coins', 'chart', 'contract'], DUAN: ['calendar', 'meeting'], NGONNGU: ['speech', 'signs'], TRUYEN: ['ferry', 'tower', 'rain'],
+  THO: ['rain', 'river', 'street'], SUDIA: ['river', 'street', 'signs'], LUAT: ['contract', 'signs'], TAMLY: ['talk', 'reading'],
+  THIETKE: ['shapes', 'windows'], DIENTU: ['circuit'], XAYDUNG: ['street', 'tower'], KYNANG: ['notebook', 'reading', 'calendar'] }
+readFileSync(new URL('books.txt', import.meta.url), 'utf8').split(/\r?\n/).filter(line => line && !line.startsWith('#')).forEach((line, index) => {
+  const [title, author, category] = line.split('|')
+  const choices = motifs[category]
+  covers.push([title, author, choices[index % choices.length], ...palettes[(index * 3) % palettes.length], index % 3 === 0, index % 2 === 0])
+})
 
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch()

@@ -1,4 +1,5 @@
 -- Fake data. Dates are relative to today, passwords are DEMO_PASSWORD.
+-- The 200… numbers are placeholders, not registered ISBNs.
 
 INSERT INTO staff (id, username, password_hash) VALUES (1, 'admin001', @demo_hash);
 
@@ -34,30 +35,30 @@ INSERT INTO categories (id, code, title, position) VALUES
     (15, 'KYNANG', 'Kỹ năng học tập', 15);
 
 INSERT INTO books (id, category_id, isbn, title, authors, publisher, published_year, shelf, copies, cover, summary) VALUES
-    (1, 1, '9780000200013', 'PHP cho người mới bắt đầu', 'Vương Hải Đăng', 'NXB Trang Mới', 2022, 'K1-01', 5, 'demo-01.jpg', 'Biến, hàm, biểu mẫu và kết nối dữ liệu, học qua một ứng dụng ghi chú nhỏ.'),
-    (2, 1, '9780000200020', 'Sổ tay truy vấn MySQL', 'Phan Yến Nhi', 'NXB Lá Me', 2023, 'K1-02', 4, 'demo-02.jpg', 'Câu lệnh lọc, gộp nhóm, nối bảng và cách tìm nguyên nhân truy vấn chậm.'),
-    (3, 3, '9780000200037', 'Đếm và đoán: xác suất vui', 'Hồ Minh Khang', 'NXB Cầu Nối', 2024, 'K3-03', 6, 'demo-03.jpg', 'Xác suất qua xúc xắc, bốc thăm và chia bài, có câu đố và lời giải.'),
-    (4, 1, '9780000200044', 'Dựng giao diện từng bước', 'Trịnh Bích Ngọc', 'NXB Bến Đọc', 2025, 'K1-04', 3, 'demo-04.jpg', 'Chia màn hình thành thành phần và làm biểu mẫu dễ dùng trên điện thoại.'),
-    (5, 2, '9780000200051', 'Vườn ươm trên sân thượng', 'Đoàn Phú Quý', 'NXB Trang Mới', 2026, 'K2-05', 8, 'demo-05.jpg', 'Trồng rau trong thùng ở nhà phố: đất, giống, che nắng và lịch gieo.'),
-    (6, 4, '9780000200068', 'Tiêu ít hiểu nhiều', 'Lương Thu Thảo', 'NXB Lá Me', 2021, 'K4-06', 5, 'demo-06.jpg', 'Theo dõi chi tiêu, lập quỹ dự phòng và tìm khoản thất thoát.'),
-    (7, 5, '9780000200075', 'Lập kế hoạch một học kỳ', 'Bùi Anh Tuấn', 'NXB Cầu Nối', 2022, 'K5-07', 4, 'demo-07.jpg', 'Chia mục tiêu học kỳ thành việc hằng tuần và xử lý khi trễ hạn.'),
-    (8, 6, '9780000200082', 'Mỗi ngày mười câu tiếng Anh', 'Ngô Kim Oanh', 'NXB Bến Đọc', 2023, 'K6-08', 7, 'demo-08.jpg', 'Mỗi ngày mười câu dùng trong lớp học, ký túc xá và chỗ làm thêm.'),
-    (9, 7, '9780000200099', 'Chuyến phà cuối chiều', 'Dương Hạ Vi', 'NXB Trang Mới', 2024, 'K7-09', 1, 'demo-09.jpg', 'Một người con về thị trấn ven sông để bán căn nhà cũ.'),
-    (10, 11, '9780000200105', 'Nói ra cho nhẹ lòng', 'Chu Nhật Minh', 'NXB Lá Me', 2025, 'K11-10', 3, 'demo-10.jpg', 'Gọi tên cảm xúc, nói chuyện khi căng thẳng và biết khi nào cần hỗ trợ.'),
-    (11, 13, '9780000200112', 'Mạch điện quanh ta', 'Lý Công Thành', 'NXB Cầu Nối', 2026, 'K13-11', 5, 'demo-11.jpg', 'Ổ cắm, cầu dao, bộ sạc và đèn LED qua những sơ đồ đơn giản.'),
-    (12, 15, '9780000200129', 'Ghi chép để nhớ lâu', 'Tô Diệu Linh', 'NXB Bến Đọc', 2021, 'K15-12', 6, 'demo-12.jpg', 'Các cách ghi bài, ôn giãn cách và tự đặt câu hỏi từ trang vở.'),
-    (13, 8, '9780000200136', 'Mưa qua hiên cũ', 'Hà An Nhiên', 'NXB Trang Mới', 2022, 'K8-13', 3, 'demo-13.jpg', 'Tản văn về những chiều mưa và một thị trấn đang đổi khác.'),
-    (14, 9, '9780000200143', 'Đi dọc những triền đê', 'Kiều Văn Lộc', 'NXB Lá Me', 2023, 'K9-14', 4, 'demo-14.jpg', 'Ghi chép những chuyến đạp xe qua bến đò, lò gạch và chợ phiên.'),
-    (15, 10, '9780000200150', 'Bản hợp đồng đầu tiên', 'Mạc Thu Hiền', 'NXB Cầu Nối', 2024, 'K10-15', 5, 'demo-15.jpg', 'Điều cần đọc kỹ trước khi ký: thử việc, lương và chấm dứt hợp đồng.'),
-    (16, 12, '9780000200167', 'Màu sắc và bố cục', 'Quách Lam Giang', 'NXB Bến Đọc', 2025, 'K12-16', 4, 'demo-16.jpg', 'Bài tập ngắn về tương phản, khoảng trắng và bảng màu.'),
-    (17, 14, '9780000200174', 'Ngõ nhỏ, khoảng xanh', 'Âu Đức Kiên', 'NXB Trang Mới', 2026, 'K14-17', 2, 'demo-17.jpg', 'Cách người dân tạo bóng mát và chỗ chơi trong khu phố chật.'),
-    (18, 2, '9780000200181', 'Chim trong thành phố', 'Lạc Bảo Yến', 'NXB Lá Me', 2021, 'K2-18', 3, 'demo-18.jpg', 'Nhận ra những loài chim thường gặp qua tiếng hót và thói quen.'),
-    (19, 3, '9780000200198', 'Đọc biểu đồ cho đúng', 'Nghiêm Tấn Phát', 'NXB Cầu Nối', 2022, 'K3-19', 5, 'demo-19.jpg', 'Vì sao trục bị cắt hay mẫu nhỏ làm biểu đồ kể sai chuyện.'),
-    (20, 1, '9780000200204', 'Git cho nhóm nhỏ', 'Thái Khôi Nguyên', 'NXB Bến Đọc', 2023, 'K1-20', 4, 'demo-20.jpg', 'Nhánh, xem xét thay đổi và gỡ xung đột cho nhóm ba đến năm người.'),
-    (21, 7, '9780000200211', 'Người giữ chìa khóa gác chuông', 'Vi Thanh Sương', 'NXB Trang Mới', 2024, 'K7-21', 3, 'demo-21.jpg', 'Cô bé trông tháp chuông đi tìm lý do chuông ngừng reo.'),
-    (22, 6, '9780000200228', 'Tiếng Nhật qua biển hiệu', 'Khổng Mai Chi', 'NXB Lá Me', 2025, 'K6-22', 2, 'demo-22.jpg', 'Học chữ Hán từ biển nhà ga, cửa hàng và thực đơn.'),
-    (23, 15, '9780000200235', 'Đọc sâu giữa ngày vội', 'Uông Gia Huy', 'NXB Cầu Nối', 2026, 'K15-23', 4, 'demo-23.jpg', 'Đặt câu hỏi trước khi đọc, tóm tắt sau khi đọc và bớt gián đoạn.'),
-    (24, 5, '9780000200242', 'Họp ngắn, việc rõ', 'Diệp Quang Vinh', 'NXB Bến Đọc', 2021, 'K5-24', 3, 'demo-24.jpg', 'Chuẩn bị, điều phối và ghi biên bản để việc nào cũng có người nhận.');
+    (1, 1, '2000000000015', 'PHP cho người mới bắt đầu', 'Vương Hải Đăng', 'NXB Trang Mới', 2022, 'K1-01', 5, 'demo-01.jpg', 'Biến, hàm, biểu mẫu và kết nối dữ liệu, học qua một ứng dụng ghi chú nhỏ.'),
+    (2, 1, '2000000000022', 'Sổ tay truy vấn MySQL', 'Phan Yến Nhi', 'NXB Lá Me', 2023, 'K1-02', 4, 'demo-02.jpg', 'Câu lệnh lọc, gộp nhóm, nối bảng và cách tìm nguyên nhân truy vấn chậm.'),
+    (3, 3, '2000000000039', 'Đếm và đoán: xác suất vui', 'Hồ Minh Khang', 'NXB Cầu Nối', 2024, 'K3-03', 6, 'demo-03.jpg', 'Xác suất qua xúc xắc, bốc thăm và chia bài, có câu đố và lời giải.'),
+    (4, 1, '2000000000046', 'Dựng giao diện từng bước', 'Trịnh Bích Ngọc', 'NXB Bến Đọc', 2025, 'K1-04', 3, 'demo-04.jpg', 'Chia màn hình thành thành phần và làm biểu mẫu dễ dùng trên điện thoại.'),
+    (5, 2, '2000000000053', 'Vườn ươm trên sân thượng', 'Đoàn Phú Quý', 'NXB Trang Mới', 2026, 'K2-05', 8, 'demo-05.jpg', 'Trồng rau trong thùng ở nhà phố: đất, giống, che nắng và lịch gieo.'),
+    (6, 4, '2000000000060', 'Tiêu ít hiểu nhiều', 'Lương Thu Thảo', 'NXB Lá Me', 2021, 'K4-06', 5, 'demo-06.jpg', 'Theo dõi chi tiêu, lập quỹ dự phòng và tìm khoản thất thoát.'),
+    (7, 5, '2000000000077', 'Lập kế hoạch một học kỳ', 'Bùi Anh Tuấn', 'NXB Cầu Nối', 2022, 'K5-07', 4, 'demo-07.jpg', 'Chia mục tiêu học kỳ thành việc hằng tuần và xử lý khi trễ hạn.'),
+    (8, 6, '2000000000084', 'Mỗi ngày mười câu tiếng Anh', 'Ngô Kim Oanh', 'NXB Bến Đọc', 2023, 'K6-08', 7, 'demo-08.jpg', 'Mỗi ngày mười câu dùng trong lớp học, ký túc xá và chỗ làm thêm.'),
+    (9, 7, '2000000000091', 'Chuyến phà cuối chiều', 'Dương Hạ Vi', 'NXB Trang Mới', 2024, 'K7-09', 1, 'demo-09.jpg', 'Một người con về thị trấn ven sông để bán căn nhà cũ.'),
+    (10, 11, '2000000000107', 'Nói ra cho nhẹ lòng', 'Chu Nhật Minh', 'NXB Lá Me', 2025, 'K11-10', 3, 'demo-10.jpg', 'Gọi tên cảm xúc, nói chuyện khi căng thẳng và biết khi nào cần hỗ trợ.'),
+    (11, 13, '2000000000114', 'Mạch điện quanh ta', 'Lý Công Thành', 'NXB Cầu Nối', 2026, 'K13-11', 5, 'demo-11.jpg', 'Ổ cắm, cầu dao, bộ sạc và đèn LED qua những sơ đồ đơn giản.'),
+    (12, 15, '2000000000121', 'Ghi chép để nhớ lâu', 'Tô Diệu Linh', 'NXB Bến Đọc', 2021, 'K15-12', 6, 'demo-12.jpg', 'Các cách ghi bài, ôn giãn cách và tự đặt câu hỏi từ trang vở.'),
+    (13, 8, '2000000000138', 'Mưa qua hiên cũ', 'Hà An Nhiên', 'NXB Trang Mới', 2022, 'K8-13', 3, 'demo-13.jpg', 'Tản văn về những chiều mưa và một thị trấn đang đổi khác.'),
+    (14, 9, '2000000000145', 'Đi dọc những triền đê', 'Kiều Văn Lộc', 'NXB Lá Me', 2023, 'K9-14', 4, 'demo-14.jpg', 'Ghi chép những chuyến đạp xe qua bến đò, lò gạch và chợ phiên.'),
+    (15, 10, '2000000000152', 'Bản hợp đồng đầu tiên', 'Mạc Thu Hiền', 'NXB Cầu Nối', 2024, 'K10-15', 5, 'demo-15.jpg', 'Điều cần đọc kỹ trước khi ký: thử việc, lương và chấm dứt hợp đồng.'),
+    (16, 12, '2000000000169', 'Màu sắc và bố cục', 'Quách Lam Giang', 'NXB Bến Đọc', 2025, 'K12-16', 4, 'demo-16.jpg', 'Bài tập ngắn về tương phản, khoảng trắng và bảng màu.'),
+    (17, 14, '2000000000176', 'Ngõ nhỏ, khoảng xanh', 'Âu Đức Kiên', 'NXB Trang Mới', 2026, 'K14-17', 2, 'demo-17.jpg', 'Cách người dân tạo bóng mát và chỗ chơi trong khu phố chật.'),
+    (18, 2, '2000000000183', 'Chim trong thành phố', 'Lạc Bảo Yến', 'NXB Lá Me', 2021, 'K2-18', 3, 'demo-18.jpg', 'Nhận ra những loài chim thường gặp qua tiếng hót và thói quen.'),
+    (19, 3, '2000000000190', 'Đọc biểu đồ cho đúng', 'Nghiêm Tấn Phát', 'NXB Cầu Nối', 2022, 'K3-19', 5, 'demo-19.jpg', 'Vì sao trục bị cắt hay mẫu nhỏ làm biểu đồ kể sai chuyện.'),
+    (20, 1, '2000000000206', 'Git cho nhóm nhỏ', 'Thái Khôi Nguyên', 'NXB Bến Đọc', 2023, 'K1-20', 4, 'demo-20.jpg', 'Nhánh, xem xét thay đổi và gỡ xung đột cho nhóm ba đến năm người.'),
+    (21, 7, '2000000000213', 'Người giữ chìa khóa gác chuông', 'Vi Thanh Sương', 'NXB Trang Mới', 2024, 'K7-21', 3, 'demo-21.jpg', 'Cô bé trông tháp chuông đi tìm lý do chuông ngừng reo.'),
+    (22, 6, '2000000000220', 'Tiếng Nhật qua biển hiệu', 'Khổng Mai Chi', 'NXB Lá Me', 2025, 'K6-22', 2, 'demo-22.jpg', 'Học chữ Hán từ biển nhà ga, cửa hàng và thực đơn.'),
+    (23, 15, '2000000000237', 'Đọc sâu giữa ngày vội', 'Uông Gia Huy', 'NXB Cầu Nối', 2026, 'K15-23', 4, 'demo-23.jpg', 'Đặt câu hỏi trước khi đọc, tóm tắt sau khi đọc và bớt gián đoạn.'),
+    (24, 5, '2000000000244', 'Họp ngắn, việc rõ', 'Diệp Quang Vinh', 'NXB Bến Đọc', 2021, 'K5-24', 3, 'demo-24.jpg', 'Chuẩn bị, điều phối và ghi biên bản để việc nào cũng có người nhận.');
 
 INSERT INTO loans (book_id, member_id, lent_on, due_on, returned_on, renewals, lent_by, received_by) VALUES
     (4, 1, CURDATE() - INTERVAL 19 DAY, CURDATE() + INTERVAL 2 DAY, NULL, 1, 1, NULL),
