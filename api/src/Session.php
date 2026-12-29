@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Library;
 
-/** Cookie session holding either a staff member or a library member. */
 final class Session
 {
     public static function start(): void
@@ -30,7 +29,7 @@ final class Session
         $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
     }
 
-    /** The signed-in account, or null. A member who is no longer active is signed out. */
+    /** Also signs out members who were locked meanwhile. */
     public static function user(): ?array
     {
         $role = $_SESSION['role'] ?? null;

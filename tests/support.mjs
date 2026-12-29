@@ -1,4 +1,3 @@
-// Shared test harness: fresh test database, PHP servers, SMTP capture and an API client.
 import { spawn, execFileSync } from 'node:child_process'
 import { createServer } from 'node:net'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -10,7 +9,7 @@ export const root = resolve(fileURLToPath(import.meta.url), '../..')
 export const PHP = process.env.PHP_BIN || 'php'
 export const PASSWORD = `T3st-${Math.random().toString(36).slice(2, 10)}`
 
-/** Plain SMTP server that keeps what it receives. */
+// fake SMTP server
 export async function mailServer() {
   const messages = []
   const state = { fail: false }
@@ -85,7 +84,7 @@ export function temporaryDirectory() {
   return { path, remove: () => rmSync(path, { recursive: true, force: true }) }
 }
 
-/** Cookie and CSRF aware client, one per signed-in person. */
+// keeps its own cookie and CSRF token
 export function client(base) {
   let cookie = ''
   let csrf = ''

@@ -1,6 +1,5 @@
-// Draws the cover images of the demo books. Every book, author and publisher is made up
-// and the artwork is drawn here, so the images can be shared with the project.
-// Usage: node database/demo/make-covers.mjs   (needs the frontend's Playwright)
+// Generates the demo book covers (all titles are made up).
+// node db/demo/make-covers.mjs  (run npm install in web first)
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +13,7 @@ const rect = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="$
 const circle = (x, y, r, fill, extra = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`
 const path = (d, stroke, width = 8, fill = 'none') => `<path d="${d}" stroke="${stroke}" stroke-width="${width}" fill="${fill}" stroke-linecap="round" stroke-linejoin="round"/>`
 
-// Drawings live in a 520 x 420 box.
+// drawing area is 520 x 420
 const art = {
   braces: (a, b) => path('M180 60 q-60 0 -60 60 v50 q0 40 -40 40 q40 0 40 40 v50 q0 60 60 60', a, 22) + path('M340 60 q60 0 60 60 v50 q0 40 40 40 q-40 0 -40 40 v50 q0 60 -60 60', a, 22) + path('M235 270 L285 150', b, 22),
   table: (a, b) => range(5, r => range(4, c => rect(40 + c * 112, 60 + r * 64, 104, 56, r === 0 ? a : (r === 2 && c === 1 ? b : 'none'), `stroke="${a}" stroke-width="4"`))),

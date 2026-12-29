@@ -69,7 +69,6 @@ final class Application
         readfile($path);
     }
 
-    /** Only the configured web client and this API may call from a browser. */
     private function cors(): void
     {
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';

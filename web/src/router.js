@@ -6,7 +6,7 @@ const screen = (path, name, component, title, access) => ({
   path, name, component: () => import(`./pages/${component}.vue`), meta: { title, access },
 })
 
-// access: 'guest' (signed out only), 'admin', 'user', 'any' (signed in) or absent (everyone).
+// access: guest | admin | user | any (signed in); none = public
 const routes = [
   screen('/', 'home', 'HomePage', 'Trang chủ', 'any'),
   screen('/dang-nhap', 'login', 'LoginPage', 'Đăng nhập', 'guest'),

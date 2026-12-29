@@ -3,8 +3,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { query, request } from '../services/api'
 
 /**
- * A filtered, paged list whose filters live in the URL, so reload, back and links work.
- * `defaults` lists every filter; arrays are multi-choice. An emptied multi-choice is sent as "none".
+ * List with filters kept in the URL (reload and back work).
+ * Arrays are checkbox groups; an empty one is sent as "none".
  */
 export function useList(path, defaults) {
   const route = useRoute()

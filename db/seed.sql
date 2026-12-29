@@ -1,4 +1,4 @@
--- Made-up data. Dates are relative to the day of installation; every password is DEMO_PASSWORD.
+-- Fake data. Dates are relative to today, passwords are DEMO_PASSWORD.
 
 INSERT INTO staff (id, username, password_hash) VALUES (1, 'admin001', @demo_hash);
 

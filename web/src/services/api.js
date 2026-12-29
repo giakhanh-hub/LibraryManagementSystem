@@ -1,12 +1,11 @@
 import { applySession, session } from '../lib/session'
 
-// Empty in development (Vite proxies to the API); set VITE_API_URL for a separate host.
+// empty in dev, Vite proxies /api
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 export const SESSION_PATH = '/api/session'
 export const assetUrl = (folder, name) => (name ? `${BASE}/files/${folder}/${name}` : '')
 
-/** Builds "?a=1&b[]=2", leaving out empty values. */
 export function query(values) {
   const params = new URLSearchParams()
   for (const [name, value] of Object.entries(values)) {
@@ -26,7 +25,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Calls the API and resolves to the `data` of its answer. */
 export async function request(path, { method = 'GET', body, signal } = {}) {
   const headers = {}
   if (method !== 'GET') headers['X-CSRF-Token'] = session.csrf
@@ -44,7 +42,7 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
     throw new ApiError('Không kết nối được tới máy chủ.', 0)
   }
   if (response.ok) return payload.data
-  // The session ended elsewhere (signed out, or the account was locked).
+  // signed out elsewhere or account locked
   if (response.status === 401 && path !== SESSION_PATH && session.user) {
     session.user = null
     session.notice = payload.message

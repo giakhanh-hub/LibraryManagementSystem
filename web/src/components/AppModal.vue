@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 defineProps({ title: { type: String, required: true }, wide: Boolean })
 const emit = defineEmits(['close'])
 
-// The native dialog supplies the backdrop, focus trapping and Escape handling.
+// <dialog> gives focus trap and Esc for free
 const dialog = ref(null)
 onMounted(() => dialog.value.showModal())
 onBeforeUnmount(() => dialog.value?.close())

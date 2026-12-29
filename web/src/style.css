@@ -167,7 +167,6 @@ small.sub { display: block; }
   .table td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; border: 0; padding: 4px 12px; }
   .table td::before { content: attr(data-label); color: var(--muted); font-size: .87rem; }
   .table td.num { text-align: left; }
-  /* A card starts with the picture and the title; a column label would only repeat what they are. */
   .table td > .sub { grid-column: 2; }
   .table td > .tag { justify-self: start; }
   .table td[data-label="STT"] { display: none; }

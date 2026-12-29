@@ -120,7 +120,6 @@ final class LoanController
         return [200, Page::of(LoanBook::columns(), $sql, $values, 'l.due_on, l.id', [LoanBook::class, 'present'])];
     }
 
-    /** The from/to filters of a list, validated. */
     public static function range(Request $request, ?string $defaultFrom, ?string $defaultTo): array
     {
         $from = $request->query('from') ?: $defaultFrom;

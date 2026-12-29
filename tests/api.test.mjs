@@ -1,4 +1,3 @@
-// HTTP tests against a freshly installed test database.
 // PHP_BIN=/path/to/php node --test tests/api.test.mjs
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,7 +37,7 @@ before(async () => {
   })
   install(env)
   uploadsBefore = { avatar: uploads('avatar'), cover: uploads('cover') }
-  // Several servers so that concurrent requests really run in parallel.
+  // php -S handles one request at a time, so start a few
   servers = await Promise.all([8021, 8022, 8023].map(port => phpServer(env, port)))
   base = servers[0].url
   guest = client(base)
@@ -523,7 +522,7 @@ describe('circulation', () => {
   })
 
   describe('concurrency', () => {
-    // Fire at the same moment at different PHP processes.
+    // each request goes to a different PHP process
     const together = requests => Promise.all(requests.map((send, i) => send({ base: servers[i % servers.length].url })))
     const statuses = responses => responses.map(r => r.status).sort()
 

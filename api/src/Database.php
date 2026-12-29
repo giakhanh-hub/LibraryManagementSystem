@@ -66,7 +66,7 @@ final class Database
         self::run("UPDATE $table SET $set WHERE id = ?", [...array_values($row), $id]);
     }
 
-    /** READ COMMITTED, so that a row read after waiting for a lock is the committed one. */
+    /** READ COMMITTED: after waiting on a lock we need the latest rows. */
     public static function transaction(callable $work): mixed
     {
         $pdo = self::pdo();
@@ -84,7 +84,7 @@ final class Database
         }
     }
 
-    /** A LIKE pattern that matches the text literally. */
+    /** Escapes % and _ for LIKE. */
     public static function contains(string $text): string
     {
         return '%' . addcslashes($text, '\\%_') . '%';

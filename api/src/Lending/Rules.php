@@ -5,7 +5,7 @@ namespace Library\Lending;
 
 use DateTimeImmutable;
 
-/** Lending rules as pure functions of plain data: no database, no clock. */
+/** No database or clock here, so it is easy to test. */
 final class Rules
 {
     public static function addDays(string $date, int $days): string
@@ -19,7 +19,7 @@ final class Rules
     }
 
     /**
-     * Why a loan cannot be made, keyed by form field. Empty when it can.
+     * Errors by form field, empty if the loan is allowed.
      *
      * @param ?array $member state, open, overdue
      * @param ?array $policy max_open, loan_days
@@ -59,7 +59,7 @@ final class Rules
     }
 
     /**
-     * The due date after one more renewal, or null when the loan may not be renewed.
+     * New due date, or null if the loan can't be renewed.
      *
      * @param array  $loan   due_on, returned_on, renewals
      * @param ?array $policy renewal_days, max_renewals
@@ -75,7 +75,7 @@ final class Rules
         return self::addDays($loan['due_on'], (int) $policy['renewal_days']);
     }
 
-    /** borrowing, overdue, returned or returned_late, with the number of days late. */
+    /** @return array{0: string, 1: int} status, days late */
     public static function status(string $dueOn, ?string $returnedOn, string $today): array
     {
         $late = max(0, self::daysBetween($dueOn, $returnedOn ?? $today));

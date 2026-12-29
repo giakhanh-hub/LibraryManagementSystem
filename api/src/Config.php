@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Library;
 
-/** Settings from the process environment, then from api/.env. */
+/** Env vars win over api/.env. */
 final class Config
 {
     private static ?array $file = null;

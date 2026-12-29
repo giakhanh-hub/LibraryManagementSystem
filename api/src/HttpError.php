@@ -12,7 +12,6 @@ final class HttpError extends RuntimeException
         parent::__construct($message);
     }
 
-    /** Throws when any field has a message. */
     public static function check(array $errors, string $message = 'Vui lòng kiểm tra lại các ô được đánh dấu.'): void
     {
         $errors = array_filter($errors);

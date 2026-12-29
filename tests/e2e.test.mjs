@@ -1,4 +1,3 @@
-// Browser tests of every screen against a fresh test database.
 // PHP_BIN=/path/to/php node --test tests/e2e.test.mjs   (run `npm ci` in web first)
 // Set SCREENSHOTS=<folder> to also save screenshots.
 import { after, before, describe, test } from 'node:test'
@@ -43,7 +42,7 @@ before(async () => {
   page.setDefaultTimeout(8000)
   page.on('pageerror', error => problems.push(`${page.url()} ${error.message}`))
   page.on('console', message => {
-    // Rejected requests (401, 403, 422...) are expected and logged by the browser itself.
+    // the browser logs 4xx itself, ignore those
     if (['error', 'warning'].includes(message.type()) && !message.text().startsWith('Failed to load resource')) {
       problems.push(`${page.url()} ${message.text()}`)
     }
@@ -60,7 +59,6 @@ after(async () => {
 })
 
 const goto = async path => { await page.goto(`${WEB}/#${path}`) }
-/** Load a page from scratch, signed out. */
 async function visit(path) {
   await page.context().clearCookies()
   await page.goto('about:blank')
@@ -142,7 +140,7 @@ describe('librarian', () => {
     await see('Số sách tìm thấy: 24')
     await shot('books')
     await page.getByRole('link', { name: 'Thêm sách' }).click()
-    // The list screen has its own category filter, so wait for the form first.
+    // the list page also has a category filter; wait for the form
     await page.waitForSelector('[name=quantity]')
     await page.selectOption('[name=category_id]', '1')
     await fill({ name: '<img src=x onerror=alert(1)>', author: 'Tác giả thử', quantity: '0' })

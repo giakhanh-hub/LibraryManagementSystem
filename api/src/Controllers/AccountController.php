@@ -13,7 +13,6 @@ use Library\Text;
 use Library\Uploads;
 use Throwable;
 
-/** Signing in and everything a person does with their own account. */
 final class AccountController
 {
     public static function current(): array
@@ -21,7 +20,7 @@ final class AccountController
         return [200, Session::snapshot()];
     }
 
-    /** A name without "@" is a staff username, otherwise a member email. */
+    /** No "@" means a staff username. */
     public static function signIn(Request $request): array
     {
         $login = $request->text('login');
@@ -34,7 +33,7 @@ final class AccountController
         $row = $staff
             ? Database::one('SELECT id, password_hash FROM staff WHERE username = ?', [$login])
             : Database::one('SELECT id, password_hash, state FROM members WHERE email = ?', [$login]);
-        // Verify against a dummy hash too, so an unknown account takes as long as a wrong password.
+        // dummy hash: same response time for unknown accounts
         if (!password_verify($password, $row['password_hash'] ?? '$2y$10$usesomesillystringforsalt$') || $row === null) {
             throw new HttpError(401, 'Thông tin đăng nhập không đúng.');
         }
@@ -63,7 +62,7 @@ final class AccountController
         $name = $request->text('name');
         $password = (string) ($request->raw('password') ?? '');
         [$photoError, $photo] = Uploads::inspect('avatar', ['jpg', 'png', 'gif']);
-        // An address whose activation was never completed becomes free again after a day.
+        // unactivated for a day: the email can be reused
         $old = Database::one(
             'SELECT id, photo, state, created_at < NOW() - INTERVAL 1 DAY AS stale FROM members WHERE email = ?',
             [$email],
@@ -107,7 +106,6 @@ final class AccountController
         return [201, ['email' => $email], 'Đã tạo tài khoản.'];
     }
 
-    /** Returns the page of the web client that reports the outcome. */
     public static function activate(): string
     {
         $token = $_GET['token'] ?? '';
@@ -127,7 +125,7 @@ final class AccountController
         return rtrim(Config::get('APP_URL', 'http://localhost:5173'), '/') . "/#/kich-hoat?result=$result";
     }
 
-    /** Records the request; a librarian issues the password. The answer never tells whether the address exists. */
+    /** Same reply whether or not the email exists. */
     public static function requestPassword(Request $request): array
     {
         $recent = array_filter($_SESSION['password_requests'] ?? [], static fn (int $time): bool => $time > time() - 600);

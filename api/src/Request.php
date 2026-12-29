@@ -45,7 +45,7 @@ final class Request
         return array_filter((array) ($_GET[$key] ?? []), 'is_string');
     }
 
-    /** True when the client asks to validate a form without saving it. */
+    /** ?check=1: validate only, don't save. */
     public function checkOnly(): bool
     {
         if (!isset($_GET['check'])) {

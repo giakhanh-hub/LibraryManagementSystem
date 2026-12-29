@@ -49,7 +49,7 @@ final class BookController
             $where[] = '(b.title LIKE ? OR b.authors LIKE ? OR b.isbn LIKE ? OR b.publisher LIKE ?)';
             array_push($values, ...array_fill(0, 4, Database::contains($keyword)));
         }
-        // Choosing both states, or neither, means no restriction.
+        // both or neither = no filter
         if (in_array('available', $states, true) !== in_array('out', $states, true)) {
             $where[] = 'b.copies ' . (in_array('available', $states, true) ? '>' : '<=') . ' ' . self::OUT;
         }
@@ -162,7 +162,7 @@ final class BookController
                 if ($id === null) {
                     return Database::insert('books', $row);
                 }
-                // Lending locks the same row, so no copy can leave between this count and the update.
+                // lending locks this row too
                 Database::one('SELECT id FROM books WHERE id = ? FOR UPDATE', [$id]);
                 $borrowing = (int) Database::value('SELECT COUNT(*) FROM loans WHERE book_id = ? AND returned_on IS NULL', [$id]);
                 if ($row['copies'] < $borrowing) {
@@ -190,7 +190,7 @@ final class BookController
         try {
             Database::run('DELETE FROM books WHERE id = ?', [$id]);
         } catch (PDOException $error) {
-            // Loans keep a foreign key to the book, open or returned.
+            // FK from loans
             throw $error->getCode() === '23000' ? new HttpError(409, 'Sách từng được cho mượn nên phải giữ lại.') : $error;
         }
         Uploads::delete('cover', $book['cover']);

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace Library;
 
-/** One page of a filtered list. */
 final class Page
 {
     public static function of(string $select, string $from, array $values, string $order, callable $shape, ?int $limit = null): array

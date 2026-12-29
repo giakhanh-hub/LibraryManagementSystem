@@ -1,5 +1,5 @@
 <?php
-// Creates the database named in api/.env.  Usage: php db/install.php [--fresh] [--no-seed]
+// php db/install.php [--fresh] [--no-seed]
 declare(strict_types=1);
 
 require __DIR__ . '/../api/src/bootstrap.php';

@@ -5,7 +5,6 @@ namespace Library;
 
 use RuntimeException;
 
-/** Plain-text mail, written to a folder during development or sent over SMTP. */
 final class Mailer
 {
     public static function send(string $to, string $subject, string $body): void

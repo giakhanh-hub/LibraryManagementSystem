@@ -1,12 +1,11 @@
 <script setup>
-// Lending at the desk: pick a member and a book, review what the server computed, save.
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { formatDate } from '../lib/format'
 import { query, request } from '../services/api'
 
 const NOTE_LIMIT = 500
 
-/** A search box feeding a list of choices; late answers to earlier keystrokes are dropped. */
+// search box + select; ignores out-of-order responses
 function lookup(path) {
   const state = reactive({ q: '', items: [], total: 0, loading: true, error: '', picked: '', today: '' })
   let timer
@@ -50,7 +49,7 @@ const latestDue = computed(() => (member.value?.loan_days && members.today ? add
 const describe = m => `${m.type_label} · đang giữ ${m.open_count}/${m.max_books ?? '—'} cuốn · `
   + (m.overdue_count ? `${m.overdue_count} cuốn quá hạn` : 'không quá hạn')
 
-// The chosen record is kept even if a new search no longer lists it.
+// keep the selection even if a new search drops it
 watch(() => members.picked, value => {
   member.value = members.items.find(item => String(item.id) === value) ?? null
   form.due_on = latestDue.value

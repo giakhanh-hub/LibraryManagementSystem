@@ -13,7 +13,6 @@ use Library\Uploads;
 use PDOException;
 use Throwable;
 
-/** Member accounts as managed by library staff. */
 final class MemberController
 {
     private const SELECT = 'id, member_type AS type, member_code, full_name AS name, email, state AS status,
@@ -140,7 +139,7 @@ final class MemberController
         return [200, self::move($id, 'locked', 'active', 'Tài khoản này không bị khóa.'), 'Đã mở khóa tài khoản.'];
     }
 
-    /** Ten characters with at least one capital, one small letter and one digit, none easily confused. */
+    // no 0/O/1/l in the alphabet
     private static function newPassword(): string
     {
         $sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789'];
@@ -154,7 +153,7 @@ final class MemberController
         return $password;
     }
 
-    /** The new password is saved only if the message carrying it was accepted. */
+    // rolled back if the mail fails
     public static function resetPassword(Request $request, array $staff, int $id): array
     {
         Database::transaction(static function () use ($id): void {

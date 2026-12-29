@@ -21,7 +21,7 @@ const menu = computed(() => MENUS[session.user?.role] ?? [])
 const current = path => (path === '/' ? route.path === '/' : route.path === path || route.path.startsWith(`${path}/`))
 
 watch(() => route.fullPath, () => { open.value = false })
-// A message stays for the screen it was raised on and for the sign-in or home screen that follows.
+// keep the notice through the login/home redirect
 router.afterEach((to, from) => { if (from.name && !['login', 'home'].includes(to.name)) session.notice = '' })
 const reload = () => window.location.reload()
 </script>

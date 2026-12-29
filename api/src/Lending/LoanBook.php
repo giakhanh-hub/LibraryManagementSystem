@@ -7,7 +7,6 @@ use Library\Database;
 use Library\HttpError;
 use PDOException;
 
-/** Reading and changing loans. Every change is safe against concurrent requests. */
 final class LoanBook
 {
     public const LABELS = ['teacher' => 'Giáo viên', 'student' => 'Sinh viên'];
@@ -35,7 +34,6 @@ final class LoanBook
         return self::COLUMNS;
     }
 
-    /** Adds the derived fields the screens need. */
     public static function present(array $row): array
     {
         $today = self::today();
@@ -58,7 +56,6 @@ final class LoanBook
         return $row === null ? null : self::present($row);
     }
 
-    /** A member with the counters that decide whether they may borrow. */
     public static function member(int $id, bool $lock = false): ?array
     {
         $row = Database::one(
@@ -146,7 +143,7 @@ final class LoanBook
         return $loan;
     }
 
-    /** $memberId limits the renewal to that member's own loan. */
+    /** Pass $memberId when a member renews their own loan. */
     public static function renew(int $id, ?int $memberId = null): array
     {
         return self::retryable(static fn (): array => Database::transaction(static function () use ($id, $memberId): array {
@@ -163,7 +160,7 @@ final class LoanBook
         }));
     }
 
-    /** Turns a lock timeout or deadlock into a message asking to try again. */
+    // 1205 lock timeout, 1213 deadlock
     private static function retryable(callable $work): mixed
     {
         Database::pdo()->exec('SET SESSION innodb_lock_wait_timeout = 5');

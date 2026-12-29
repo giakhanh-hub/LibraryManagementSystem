@@ -17,7 +17,7 @@ const mode = ref(route.query.mode === 'reader' ? 'reader' : 'book')
 const detail = ref(null)
 const byBook = computed(() => mode.value === 'book')
 
-// Twelve months back, clamped to the end of the month like the server does.
+// default range: last 12 months, same as the API
 function defaultRange() {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
   const [year, month, day] = today.split('-').map(Number)

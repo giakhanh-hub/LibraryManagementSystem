@@ -1,5 +1,5 @@
 <script setup>
-// Three steps shared by every create and edit screen: enter, confirm, done.
+// enter -> confirm -> done, used by all create/edit pages
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import Thumb from './Thumb.vue'
 

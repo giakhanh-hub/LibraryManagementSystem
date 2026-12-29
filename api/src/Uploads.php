@@ -5,7 +5,6 @@ namespace Library;
 
 use finfo;
 
-/** Uploaded images, checked by content and stored under random names. */
 final class Uploads
 {
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif'];

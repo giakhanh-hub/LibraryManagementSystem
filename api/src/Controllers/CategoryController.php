@@ -77,7 +77,7 @@ final class CategoryController
         try {
             Database::run('DELETE FROM categories WHERE id = ?', [$id]);
         } catch (PDOException $error) {
-            // The foreign key refuses the delete while books use the category.
+            // FK: category still has books
             throw $error->getCode() === '23000' ? new HttpError(409, 'Còn sách thuộc thể loại này nên chưa xóa được.') : $error;
         }
         return [200, null, 'Đã xóa thể loại.'];

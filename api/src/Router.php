@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Library;
 
-/** Routes such as "books/{id}"; {id} matches digits only. */
+/** {id} matches digits only. */
 final class Router
 {
     private array $routes = [];

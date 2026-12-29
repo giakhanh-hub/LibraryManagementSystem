@@ -1,5 +1,4 @@
 <script setup>
-// Asks before an action that changes data.
 import AppModal from './AppModal.vue'
 
 defineProps({

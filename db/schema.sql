@@ -1,4 +1,3 @@
--- Library database. Run through db/install.php.
 CREATE TABLE staff (
     id            INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     username      VARCHAR(30)  NOT NULL UNIQUE,
@@ -57,7 +56,7 @@ CREATE TABLE books (
     FOREIGN KEY (category_id) REFERENCES categories (id)
 ) ENGINE=InnoDB;
 
--- A loan is open while returned_on is NULL. Stock is always derived from open loans.
+-- returned_on IS NULL = still out; stock is counted from these rows
 CREATE TABLE loans (
     id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     book_id     INT UNSIGNED NOT NULL,

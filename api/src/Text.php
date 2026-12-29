@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Library;
 
-/** Field checks. Each returns an error message or null. */
+/** Return an error message, or null if fine. */
 final class Text
 {
     public static function required(string $value, int $limit, string $label): ?string

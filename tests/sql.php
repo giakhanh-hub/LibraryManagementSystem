@@ -1,5 +1,5 @@
 <?php
-// Test helper: runs one statement against a test database and prints the rows as JSON.
+// Runs one SQL statement for the Node tests.
 declare(strict_types=1);
 
 require __DIR__ . '/../api/src/bootstrap.php';

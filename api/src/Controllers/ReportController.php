@@ -30,7 +30,6 @@ final class ReportController
             + ['longest_overdue' => array_map([LoanBook::class, 'present'], $late)]];
     }
 
-    /** Loans grouped by book or by member, or the individual loans of one of them. */
     public static function history(Request $request): array
     {
         $today = LoanBook::today();

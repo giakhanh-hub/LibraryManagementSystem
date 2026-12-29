@@ -1,5 +1,5 @@
 <?php
-// Hourly job: delete accounts still not activated a day after registration.
+// Cron job, run hourly.
 declare(strict_types=1);
 
 if (PHP_SAPI !== 'cli') {

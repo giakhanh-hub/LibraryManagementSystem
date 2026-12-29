@@ -1,5 +1,5 @@
 <?php
-// Unit tests of the lending rules and the loan store.  Usage: php tests/rules.php
+// php tests/rules.php
 declare(strict_types=1);
 
 putenv('DB_NAME=library_management_system_rules_test');
@@ -23,7 +23,7 @@ function same(mixed $expected, mixed $actual, string $label): void
 {
     ok($expected === $actual, $label . ($expected === $actual ? '' : ' (got ' . json_encode($actual) . ')'));
 }
-/** Form fields refused by a call, [] when it succeeds. */
+/** Returns the rejected fields, [] on success. */
 function refused(callable $call): array
 {
     try {
@@ -34,7 +34,7 @@ function refused(callable $call): array
     }
 }
 
-// ---- pure rules -------------------------------------------------------------
+// pure rules
 same('2027-01-04', Rules::addDays('2026-12-28', 7), 'adding days crosses the year end');
 same('2028-02-29', Rules::addDays('2028-02-28', 1), 'leap day is kept');
 same(-3, Rules::daysBetween('2026-03-04', '2026-03-01'), 'days between can be negative');
@@ -89,7 +89,7 @@ same(['overdue', 1], Rules::status('2026-02-19', null, $today), 'one day overdue
 same(['returned', 0], Rules::status('2026-02-20', '2026-02-20', $today), 'returned on time');
 same(['returned_late', 3], Rules::status('2026-02-10', '2026-02-13', $today), 'returned late');
 
-// ---- against the database ----------------------------------------------------
+// with the database
 $install = proc_open([PHP_BINARY, __DIR__ . '/../db/install.php', '--fresh', '--no-seed'], [1 => ['pipe', 'w']], $pipes);
 stream_get_contents($pipes[1]);
 if (proc_close($install) !== 0) {
@@ -154,11 +154,11 @@ date_default_timezone_set('UTC');
 date_default_timezone_set('Asia/Ho_Chi_Minh');
 same((new DateTimeImmutable('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->format('Y-m-d'), LoanBook::today(), 'today follows Vietnam time');
 
-// A second connection shows which rows are locked while a loan is being made.
+// check row locks from a second connection
 $other = Database::connect(Config::get('DB_NAME'));
 $blocked = static function (string $table, int $id) use ($other): bool {
     try {
-        // Outside a transaction the probe releases its own lock at once; NOWAIT fails instead of queueing.
+        // NOWAIT: fail right away if the row is locked
         $other->query("SELECT id FROM $table WHERE id = $id FOR UPDATE NOWAIT")->fetchAll();
     } catch (PDOException $error) {
         return ($error->errorInfo[1] ?? null) === 1205;
