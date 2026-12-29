@@ -490,6 +490,30 @@ describe('librarian', () => {
     db('DELETE FROM loans WHERE member_id IN (?, ?, ?) AND returned_on IS NULL', [one.id, other.id, third.id])
   })
 
+  test('lends where randomUUID is missing, as over plain HTTP on a local network', async () => {
+    const reader = db(`SELECT id, member_code FROM members m WHERE state = 'active' AND member_code IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.member_id = m.id AND l.returned_on IS NULL) ORDER BY id DESC LIMIT 1`)[0]
+    const before = page
+    const opened = await openPage(browser)
+    try {
+      page = opened
+      // browsers only provide it on HTTPS and localhost
+      await page.addInitScript(() => delete Crypto.prototype.randomUUID)
+      await signIn('admin001')
+      await goto('/muon-sach')
+      await scan(reader.member_code)
+      await see(`${reader.member_code} ·`)
+      await scan(freeCopy(73))
+      await see('Sách đang chọn (1)')
+      await button('Cho mượn 1 cuốn').click()
+      await page.locator('.slip').waitFor()
+      db('DELETE FROM loans WHERE member_id = ? AND returned_on IS NULL', [reader.id])
+    } finally {
+      page = before
+      await opened.context().close()
+    }
+  })
+
   test('keeps the date fields when the dashboard refuses a range', async () => {
     const refusal = 'Ngày bắt đầu không được sau ngày kết thúc.'
     await goto('/')

@@ -6,6 +6,8 @@ import { COPY_STATES, addDays, formatDate, formatDateTime, readerName, today } f
 import { query, request } from '../services/api'
 
 const NOTE_LIMIT = 500
+// crypto.randomUUID is missing over plain HTTP on a local network, getRandomValues is not
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 const route = useRoute()
 const router = useRouter()
 
@@ -96,7 +98,7 @@ async function save() {
     // an identical resend keeps its id, so a lost answer never lends twice;
     // a changed slip needs a new one, or the server answers with the old slip
     const content = JSON.stringify(body)
-    if (content !== sent.content) sent = { content, id: crypto.randomUUID() }
+    if (content !== sent.content) sent = { content, id: newId() }
     slip.value = await request('/api/loans', { method: 'POST', body: { ...body, request_id: sent.id } })
   } catch (failure) {
     errors.value = failure.errors ?? {}
