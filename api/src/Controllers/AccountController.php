@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Library\Controllers;
 
+use Library\Audit;
 use Library\Config;
 use Library\Database;
 use Library\HttpError;
@@ -10,6 +11,7 @@ use Library\Mailer;
 use Library\Request;
 use Library\Session;
 use Library\Text;
+use Library\Throttle;
 use Library\Uploads;
 use Throwable;
 
@@ -29,12 +31,16 @@ final class AccountController
             'login' => $login === '' ? 'Chưa nhập email hoặc mã đăng nhập.' : null,
             'password' => $password === '' ? 'Chưa nhập mật khẩu.' : null,
         ]);
+        $bucket = 'sign-in|' . Throttle::address() . '|' . mb_strtolower($login);
+        Throttle::check($bucket, 10, 900);
         $staff = !str_contains($login, '@');
         $row = $staff
             ? Database::one('SELECT id, password_hash FROM staff WHERE username = ?', [$login])
             : Database::one('SELECT id, password_hash, state FROM members WHERE email = ?', [$login]);
         // dummy hash: same response time for unknown accounts
         if (!password_verify($password, $row['password_hash'] ?? '$2y$10$usesomesillystringforsalt$') || $row === null) {
+            Throttle::hit($bucket);
+            Audit::record('session.sign_in', null, null, ['login' => mb_substr($login, 0, 100)], 'denied');
             throw new HttpError(401, 'Thông tin đăng nhập không đúng.');
         }
         if (!$staff) {
@@ -47,6 +53,8 @@ final class AccountController
             Database::run('UPDATE members SET last_login_at = NOW() WHERE id = ?', [$row['id']]);
         }
         Session::signIn($staff ? 'admin' : 'user', $row['id']);
+        Audit::actor(Session::user());
+        Audit::record('session.sign_in');
         return [200, Session::snapshot(), 'Đã đăng nhập.'];
     }
 
@@ -79,6 +87,9 @@ final class AccountController
             return [200, ['email' => $email, 'name' => $name]];
         }
 
+        $bucket = 'register|' . Throttle::address();
+        Throttle::check($bucket, 20, 3600);
+        Throttle::hit($bucket);
         $token = bin2hex(random_bytes(32));
         $stored = $photo === null ? null : Uploads::store('avatar', $photo);
         try {
@@ -134,6 +145,9 @@ final class AccountController
         }
         $email = $request->text('email');
         HttpError::check(['email' => Text::email($email)]);
+        $bucket = 'password-request|' . Throttle::address();
+        Throttle::check($bucket, 20, 3600);
+        Throttle::hit($bucket);
         $_SESSION['password_requests'] = [...$recent, time()];
         Database::run("UPDATE members SET password_requested_at = NOW() WHERE email = ? AND state = 'active'", [$email]);
         return [200, null, 'Đã ghi nhận yêu cầu.'];
@@ -144,7 +158,7 @@ final class AccountController
         return Database::one(
             'SELECT email, member_code, member_type AS type, full_name AS name, photo AS avatar FROM members WHERE id = ?',
             [$id],
-        );
+        ) + ['card' => MemberController::card($id)];
     }
 
     public static function profile(Request $request, array $member): array

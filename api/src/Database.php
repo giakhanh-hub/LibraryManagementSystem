@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Library;
 
 use PDO;
+use PDOException;
 use PDOStatement;
 use Throwable;
 
@@ -19,7 +20,7 @@ final class Database
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
-        $pdo->exec("SET time_zone = '+07:00'");
+        $pdo->exec("SET time_zone = '+07:00', innodb_lock_wait_timeout = 5");
         return $pdo;
     }
 
@@ -66,22 +67,39 @@ final class Database
         self::run("UPDATE $table SET $set WHERE id = ?", [...array_values($row), $id]);
     }
 
-    /** READ COMMITTED: after waiting on a lock we need the latest rows. */
+    /**
+     * Runs $work in a READ COMMITTED transaction: after waiting on a lock we need the latest rows.
+     * A deadlock is retried, so $work must be safe to run again.
+     */
     public static function transaction(callable $work): mixed
     {
         $pdo = self::pdo();
-        $pdo->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-        $pdo->beginTransaction();
-        try {
-            $result = $work();
-            $pdo->commit();
-            return $result;
-        } catch (Throwable $error) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+        for ($attempt = 1; ; $attempt++) {
+            $pdo->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+            $pdo->beginTransaction();
+            try {
+                $result = $work();
+                $pdo->commit();
+                return $result;
+            } catch (Throwable $error) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                $code = $error instanceof PDOException ? ($error->errorInfo[1] ?? null) : null;
+                if ($code === 1213 && $attempt < 3) {
+                    continue;
+                }
+                if ($code === 1205 || $code === 1213) {
+                    throw new HttpError(409, 'Có người đang cập nhật cùng dữ liệu. Vui lòng thử lại sau giây lát.');
+                }
+                throw $error;
             }
-            throw $error;
         }
+    }
+
+    public static function lockBook(int $id): void
+    {
+        self::one('SELECT id FROM books WHERE id = ? FOR UPDATE', [$id]);
     }
 
     /** Escapes % and _ for LIKE. */

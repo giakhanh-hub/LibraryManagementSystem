@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace Library\Controllers;
 
+use Library\Audit;
 use Library\Database;
+use Library\Holds;
 use Library\HttpError;
 use Library\Mailer;
 use Library\Page;
@@ -21,7 +23,14 @@ final class MemberController
     public static function present(array $row): array
     {
         $row['reset_requested'] = (bool) $row['reset_requested'];
+        $row['card'] = self::card($row['id']);
         return $row;
+    }
+
+    /** The number printed on the library card. */
+    public static function card(int $id): string
+    {
+        return sprintf('M%07d', $id);
     }
 
     private static function find(int $id): array
@@ -114,6 +123,7 @@ final class MemberController
             }
             throw $error;
         }
+        Audit::record($current === null ? 'member.create' : 'member.update', 'member', $id, ['type' => $type, 'member_code' => $code]);
         if ($stored !== null && $current !== null) {
             Uploads::delete('avatar', $current['avatar']);
         }
@@ -123,9 +133,15 @@ final class MemberController
     private static function move(int $id, string $from, string $to, string $refusal): array
     {
         self::find($id);
-        if (Database::run('UPDATE members SET state = ? WHERE id = ? AND state = ?', [$to, $id, $from])->rowCount() === 0) {
-            throw new HttpError(409, $refusal);
-        }
+        Database::transaction(static function () use ($id, $from, $to, $refusal): void {
+            if (Database::run('UPDATE members SET state = ? WHERE id = ? AND state = ?', [$to, $id, $from])->rowCount() === 0) {
+                throw new HttpError(409, $refusal);
+            }
+            if ($to === 'locked') {
+                Holds::cancelAll($id);
+            }
+            Audit::record($to === 'locked' ? 'member.lock' : 'member.unlock', 'member', $id);
+        });
         return self::find($id);
     }
 
@@ -172,6 +188,7 @@ final class MemberController
                 throw new HttpError(502, 'Chưa gửi được thư nên mật khẩu được giữ nguyên. Hãy thử lại.');
             }
         });
+        Audit::record('member.reset_password', 'member', $id);
         return [200, self::find($id), 'Đã gửi mật khẩu mới qua email.'];
     }
 
@@ -182,7 +199,12 @@ final class MemberController
             throw new HttpError(409, 'Tài khoản còn giữ sách. Hãy khóa thay vì xóa.');
         }
         try {
-            Database::run('DELETE FROM members WHERE id = ?', [$id]);
+            Database::transaction(static function () use ($id): void {
+                Holds::cancelAll($id);
+                Database::run('DELETE FROM reservations WHERE member_id = ?', [$id]);
+                Database::run('DELETE FROM members WHERE id = ?', [$id]);
+                Audit::record('member.delete', 'member', $id);
+            });
         } catch (PDOException $error) {
             throw $error->getCode() === '23000' ? new HttpError(409, 'Tài khoản đã từng mượn sách nên chỉ có thể khóa.') : $error;
         }

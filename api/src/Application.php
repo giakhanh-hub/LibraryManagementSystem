@@ -6,6 +6,9 @@ namespace Library;
 use Library\Controllers\AccountController as Account;
 use Library\Controllers\BookController as Books;
 use Library\Controllers\CategoryController as Categories;
+use Library\Controllers\CopyController as Copies;
+use Library\Controllers\RecommendationController as Suggestions;
+use Library\Controllers\ReservationController as Reservations;
 use Library\Controllers\LoanController as Loans;
 use Library\Controllers\MemberController as Members;
 use Library\Controllers\ReportController as Reports;
@@ -41,6 +44,10 @@ final class Application
                 throw new HttpError(403, 'Phiên làm việc đã đổi. Hãy tải lại trang.');
             }
             [$status, $data, $message] = $this->routes()->dispatch($method, substr($path, 5), new Request()) + [2 => ''];
+            if (isset($data['download'])) {
+                $this->download(...$data['download']);
+                return;
+            }
             $this->json($status, ['message' => $message, 'data' => $data]);
         } catch (HttpError $error) {
             $this->json($error->status, ['message' => $error->getMessage(), 'errors' => (object) $error->errors]);
@@ -67,6 +74,14 @@ final class Application
         header('Content-Type: image/' . ($extension === 'jpg' ? 'jpeg' : $extension));
         header('Content-Length: ' . filesize($path));
         readfile($path);
+    }
+
+    private function download(string $name, string $type, string $content): void
+    {
+        header("Content-Type: $type");
+        header("Content-Disposition: attachment; filename=\"$name\"");
+        header('Cache-Control: no-store');
+        echo $content;
     }
 
     private function cors(): void
@@ -102,6 +117,29 @@ final class Application
             ['POST', 'profile/password', $member, [Account::class, 'changePassword']],
 
             ['GET', 'dashboard', $staff, [Reports::class, 'dashboard']],
+            ['GET', 'reports', $staff, [Reports::class, 'export']],
+            ['GET', 'audit', $staff, [Reports::class, 'audit']],
+            ['GET', 'settings', $staff, [Reports::class, 'settings']],
+            ['POST', 'settings', $staff, [Reports::class, 'saveSettings']],
+
+            ['GET', 'scan', $staff, [Copies::class, 'scan']],
+            ['GET', 'copies', $staff, [Copies::class, 'index']],
+            ['GET', 'copies/{id}', $staff, [Copies::class, 'show']],
+            ['POST', 'copies/{id}', $staff, [Copies::class, 'update']],
+            ['POST', 'copies/{id}/status', $staff, [Copies::class, 'move']],
+            ['POST', 'books/{id}/copies', $staff, [Copies::class, 'create']],
+
+            ['GET', 'reservations', $staff, [Reservations::class, 'index']],
+            ['DELETE', 'reservations/{id}', $staff, [Reservations::class, 'cancel']],
+            ['POST', 'reservations', $member, [Reservations::class, 'reserve']],
+            ['GET', 'my-reservations', $member, [Reservations::class, 'mine']],
+            ['DELETE', 'my-reservations/{id}', $member, [Reservations::class, 'cancelMine']],
+            ['GET', 'notifications', $member, [Reservations::class, 'notifications']],
+            ['GET', 'notifications/unread', $member, [Reservations::class, 'unreadCount']],
+            ['POST', 'notifications/read-all', $member, [Reservations::class, 'readAll']],
+            ['POST', 'notifications/{id}/read', $member, [Reservations::class, 'read']],
+            ['GET', 'recommendations', $member, [Suggestions::class, 'mine']],
+            ['GET', 'catalogue/{id}/similar', null, [Suggestions::class, 'similar']],
             ['GET', 'history', $staff, [Reports::class, 'history']],
 
             ['GET', 'categories', $staff, [Categories::class, 'index']],
@@ -129,7 +167,7 @@ final class Application
 
             ['GET', 'lending/members', $staff, [Loans::class, 'findMembers']],
             ['GET', 'lending/members/{id}', $staff, [Loans::class, 'member']],
-            ['GET', 'lending/books', $staff, [Loans::class, 'findBooks']],
+            ['GET', 'returns/lookup', $staff, [Loans::class, 'lookupReturn']],
             ['GET', 'loans', $staff, [Loans::class, 'ledger']],
             ['POST', 'loans', $staff, [Loans::class, 'lend']],
             ['POST', 'loans/{id}/return', $staff, [Loans::class, 'receive']],

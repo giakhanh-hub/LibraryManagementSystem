@@ -5,6 +5,7 @@ namespace Library\Controllers;
 
 use Library\Database;
 use Library\HttpError;
+use Library\Inventory;
 use Library\Lending\LoanBook;
 use Library\Page;
 use Library\Request;
@@ -20,23 +21,31 @@ final class LoanController
         $counters = LoanBook::counters($row['id']);
         return [
             'id' => $row['id'],
+            'card' => MemberController::card($row['id']),
             'member_code' => $row['member_code'],
             'name' => $row['full_name'],
+            'state' => $row['state'],
             'type' => $row['member_type'],
             'type_label' => LoanBook::LABELS[$row['member_type']],
             'open_count' => $counters['open'],
             'overdue_count' => $counters['overdue'],
             'max_books' => $policy['max_open'] ?? null,
             'loan_days' => $policy['loan_days'] ?? null,
+            'holds' => Database::all(
+                "SELECT r.book_id, b.title AS book_name, c.barcode, r.expires_at FROM reservations r
+                   JOIN books b ON b.id = r.book_id JOIN book_copies c ON c.id = r.copy_id
+                  WHERE r.member_id = ? AND r.state = 'ready' ORDER BY r.expires_at",
+                [$row['id']],
+            ),
         ];
     }
 
     public static function findMembers(Request $request): array
     {
-        $like = Database::contains($request->query('q'));
-        $from = "FROM members WHERE state = 'active' AND (full_name LIKE ? OR email LIKE ? OR member_code LIKE ?)";
-        $values = [$like, $like, $like];
-        $result = Page::of('id, member_type, member_code, full_name', $from, $values, 'full_name, id', [self::class, 'borrower'], self::LOOKUP_LIMIT);
+        $values = [];
+        $match = Text::matching(['full_name', 'email', 'member_code'], $request->query('q'), $values);
+        $from = "FROM members WHERE state = 'active' AND $match";
+        $result = Page::of('id, member_type, member_code, full_name, state', $from, $values, 'full_name, id', [self::class, 'borrower'], self::LOOKUP_LIMIT);
         return [200, $result + ['lent_on' => LoanBook::today()]];
     }
 
@@ -49,47 +58,59 @@ final class LoanController
         return [200, ['lent_on' => LoanBook::today(), 'member' => self::borrower($row)]];
     }
 
-    public static function findBooks(Request $request): array
-    {
-        $like = Database::contains($request->query('q'));
-        $out = '(SELECT COUNT(*) FROM loans l WHERE l.book_id = b.id AND l.returned_on IS NULL)';
-        $from = "FROM books b WHERE (b.title LIKE ? OR b.authors LIKE ? OR b.isbn LIKE ?) AND b.copies > $out";
-        $select = "b.id, b.title AS name, b.authors AS author, b.isbn, b.shelf, b.copies AS quantity, b.copies - $out AS available";
-        return [200, Page::of($select, $from, [$like, $like, $like], 'b.title, b.id', static fn (array $row): array => $row, self::LOOKUP_LIMIT)];
-    }
-
     public static function lend(Request $request, array $staff): array
     {
         $dryRun = $request->checkOnly();
         $memberId = Request::positive($request->raw('member_id'));
-        $bookId = Request::positive($request->raw('book_id'));
+        $copyIds = $request->raw('copy_ids');
+        $valid = is_array($copyIds) && $copyIds !== [] && count($copyIds) <= 20
+            && count(array_filter($copyIds, static fn ($id): bool => Request::positive($id) !== null)) === count($copyIds);
         $dueOn = $request->raw('due_on') ?? '';
         $note = $request->raw('note') ?? '';
+        $key = $request->raw('request_id');
         HttpError::check([
             'member_id' => $memberId === null ? 'Chưa chọn người mượn.' : null,
-            'book_id' => $bookId === null ? 'Chưa chọn sách.' : null,
+            'copy_ids' => !$valid ? 'Chưa chọn bản sách nào.' : (count(array_unique($copyIds)) !== count($copyIds) ? 'Một bản được chọn hai lần.' : null),
             'due_on' => is_string($dueOn) ? null : 'Hạn trả không phải ngày hợp lệ.',
             'note' => is_string($note) ? Text::max(trim($note), 500) : 'Ghi chú phải là chữ.',
+            'request_id' => $key === null || (is_string($key) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) ? null : 'Mã yêu cầu không hợp lệ.',
         ], 'Chưa thể lập phiếu mượn.');
         $note = trim($note) === '' ? null : trim($note);
-        $loan = LoanBook::lend($memberId, $bookId, $dueOn, $note, $staff['id'], $dryRun);
+        $loan = LoanBook::lend($memberId, array_map('intval', $copyIds), $dueOn, $note, $staff['id'], $dryRun, $key);
         return $dryRun ? [200, $loan] : [201, $loan, 'Đã lập phiếu mượn.'];
     }
 
-    public static function ledger(Request $request): array
+    /** For the return desk: which open loan belongs to the scanned copy. */
+    public static function lookupReturn(Request $request): array
+    {
+        $code = $request->query('code', 40);
+        $copy = Inventory::byCode($code) ?? throw new HttpError(404, "Không có bản sách nào mang mã “{$code}”.");
+        $select = 'SELECT ' . LoanBook::columns() . ' ' . LoanBook::from();
+        $loan = $copy['loan_id'] === null ? null : LoanBook::find($copy['loan_id']);
+        // old loans without a copy on record: the librarian picks which one this is
+        $candidates = $loan !== null || $copy['state'] !== 'available' ? [] : Database::all(
+            "$select WHERE l.book_id = ? AND l.copy_id IS NULL AND l.returned_on IS NULL ORDER BY l.due_on, l.id",
+            [$copy['book_id']],
+        );
+        if ($loan === null && $candidates === []) {
+            throw new HttpError(409, "Bản {$copy['copy_code']} không có phiếu mượn nào đang mở.");
+        }
+        return [200, ['copy' => $copy, 'loan' => $loan, 'candidates' => array_map([LoanBook::class, 'present'], $candidates)]];
+    }
+
+    /** @return array{0: string, 1: array} */
+    public static function filter(Request $request): array
     {
         $today = LoanBook::today();
         $where = ['1 = 1'];
         $values = [];
         $book = $request->query('book');
         if ($book !== '') {
-            $where[] = '(b.title LIKE ? OR b.isbn LIKE ?)';
-            array_push($values, Database::contains($book), Database::contains($book));
+            $where[] = Text::matching(['b.title', 'b.isbn', 'c.copy_code', 'c.barcode'], $book, $values);
         }
         $reader = $request->query('reader');
         if ($reader !== '') {
-            $where[] = '(m.member_code LIKE ? OR m.full_name LIKE ? OR m.email LIKE ?)';
-            array_push($values, Database::contains($reader), Database::contains($reader), Database::contains($reader));
+            $where[] = Text::matching(['m.member_code', 'm.full_name', 'm.email'], $reader, $values);
         }
         $states = [
             'borrowing' => ['(l.returned_on IS NULL AND l.due_on >= ?)', $today],
@@ -116,10 +137,16 @@ final class LoanController
             $where[] = 'l.lent_on <= ?';
             $values[] = $to;
         }
-        $sql = LoanBook::from() . ' WHERE ' . implode(' AND ', $where);
-        return [200, Page::of(LoanBook::columns(), $sql, $values, 'l.due_on, l.id', [LoanBook::class, 'present'])];
+        return [implode(' AND ', $where), $values];
     }
 
+    public static function ledger(Request $request): array
+    {
+        [$where, $values] = self::filter($request);
+        return [200, Page::of(LoanBook::columns(), LoanBook::from() . " WHERE $where", $values, 'l.due_on, l.id', [LoanBook::class, 'present'])];
+    }
+
+    /** The from/to filters of a list, validated. */
     public static function range(Request $request, ?string $defaultFrom, ?string $defaultTo): array
     {
         $from = $request->query('from') ?: $defaultFrom;
@@ -137,7 +164,16 @@ final class LoanController
 
     public static function receive(Request $request, array $staff, int $id): array
     {
-        return [200, LoanBook::receive($id, $staff['id']), 'Đã ghi nhận trả sách.'];
+        $result = $request->raw('condition') ?? 'good';
+        $note = $request->text('note');
+        $copy = $request->raw('copy_id');
+        HttpError::check([
+            'condition' => in_array($result, LoanBook::RETURNS, true) ? null : 'Tình trạng khi trả không hợp lệ.',
+            'note' => ($result === 'damaged' || $result === 'lost') ? Text::required($note, 500, 'ghi chú về sự cố') : Text::max($note, 500),
+            'copy_id' => $copy === null || Request::positive($copy) !== null ? null : 'Bản sách không hợp lệ.',
+        ], 'Chưa thể ghi nhận trả sách.');
+        $loan = LoanBook::receive($id, $staff['id'], $result, $note ?: null, $copy === null ? null : (int) $copy);
+        return [200, $loan, 'Đã ghi nhận trả sách.'];
     }
 
     public static function renew(Request $request, array $staff, int $id): array
@@ -158,6 +194,7 @@ final class LoanController
                 'max_books' => $policy['max_open'] ?? null,
                 'overdue_count' => $profile['overdue'],
                 'nearest_due' => $profile['nearest_due'],
+                'card' => MemberController::card($member['id']),
             ],
             'open' => array_map([LoanBook::class, 'present'], Database::all($select, [$member['id']])),
             'history' => Page::of(LoanBook::columns(), $closed, [$member['id']], 'l.returned_on DESC, l.id DESC', [LoanBook::class, 'present'], 10),
