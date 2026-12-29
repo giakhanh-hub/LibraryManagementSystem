@@ -242,7 +242,13 @@ final class ReportController
             $values[] = "$to 23:59:59";
         }
         return [200, Page::of('id, happened_at, actor_type, actor_name, action, target_type, target_id, outcome, details',
-            'FROM audit_log WHERE ' . implode(' AND ', $where), $values, 'id DESC', static fn (array $row): array => $row, 20)];
+            'FROM audit_log WHERE ' . implode(' AND ', $where), $values, 'happened_at DESC, id DESC', static fn (array $row): array => $row, 20)];
+    }
+
+    /** The borrowing rules, readable by anyone. */
+    public static function rules(): array
+    {
+        return self::settings();
     }
 
     public static function settings(): array

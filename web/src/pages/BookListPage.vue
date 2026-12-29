@@ -39,7 +39,7 @@ async function remove() {
           <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
         </select>
       </label>
-      <label>Từ khóa<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên, tác giả, ISBN, nhà xuất bản" /></label>
+      <label>Từ khóa<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên, tác giả, ISBN, từ khóa, kệ, mã bản" /></label>
       <fieldset class="choices"><legend>Tình trạng</legend>
         <label><input v-model="filters.status" type="checkbox" value="available" /> Còn sách</label>
         <label><input v-model="filters.status" type="checkbox" value="out" /> Hết sách</label>
@@ -51,7 +51,7 @@ async function remove() {
       <template v-if="data">
         <p class="count">Số sách tìm thấy: <strong>{{ data.total }}</strong></p>
         <table class="table">
-          <thead><tr><th>STT</th><th>Ảnh bìa</th><th>Tên sách</th><th>Tác giả</th><th>Thể loại</th><th>Vị trí</th><th class="num">Số lượng</th><th class="num">Đang mượn</th><th>Còn lại</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th>STT</th><th>Ảnh bìa</th><th>Tên sách</th><th>Tác giả</th><th>Thể loại</th><th>Vị trí</th><th class="num">Số bản</th><th class="num">Đang mượn</th><th>Còn lại</th><th>Thao tác</th></tr></thead>
           <tbody>
             <tr v-for="(book, index) in data.items" :key="book.id">
               <td data-label="STT">{{ (data.page - 1) * data.limit + index + 1 }}</td>
@@ -59,11 +59,12 @@ async function remove() {
               <td data-label="Tên sách">{{ book.name }}<small v-if="book.isbn" class="sub">ISBN {{ book.isbn }}</small></td>
               <td data-label="Tác giả">{{ book.author }}</td>
               <td data-label="Thể loại">{{ book.category_name }}</td>
-              <td data-label="Vị trí" class="nowrap">{{ book.shelf || '—' }}</td>
-              <td data-label="Số lượng" class="num">{{ book.quantity }}</td>
+              <td data-label="Vị trí"><span v-if="book.shelves" class="spine">{{ book.shelves }}</span><template v-else>—</template></td>
+              <td data-label="Số bản" class="num">{{ book.quantity }}</td>
               <td data-label="Đang mượn" class="num">{{ book.borrowing }}</td>
               <td data-label="Còn lại"><span class="tag" :class="book.available ? 'tag-ok' : 'tag-muted'">{{ book.available ? `Còn ${book.available}` : 'Hết' }}</span></td>
               <td class="row-actions">
+                <RouterLink class="btn btn-sm" :to="{ name: 'copies', query: { book_id: book.id } }">Bản sao</RouterLink>
                 <RouterLink class="btn btn-sm" :to="`/sach/${book.id}/sua`">Sửa</RouterLink>
                 <button type="button" class="btn btn-sm btn-quiet-danger" @click="target = book; feedback = null">Xóa</button>
               </td>

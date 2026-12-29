@@ -41,7 +41,7 @@ async function run() {
   <section>
     <div class="page-head"><h1>Sổ mượn – trả</h1><RouterLink class="btn btn-primary" to="/muon-sach">Mượn sách</RouterLink></div>
     <form class="filters" @submit.prevent="search">
-      <label>Sách<input v-model="filters.book" name="book" class="input" maxlength="100" placeholder="Tên sách hoặc ISBN" /></label>
+      <label>Sách<input v-model="filters.book" name="book" class="input" maxlength="100" placeholder="Tên, ISBN hoặc mã bản" /></label>
       <label>Bạn đọc<input v-model="filters.reader" name="reader" class="input" maxlength="100" placeholder="Mã, tên hoặc email" /></label>
       <label>Số ngày quá hạn
         <select v-model="filters.overdue_group" name="overdue_group" class="input">
@@ -70,7 +70,7 @@ async function run() {
           <tbody>
             <tr v-for="(loan, index) in data.items" :key="loan.id">
               <td data-label="STT">{{ (data.page - 1) * data.limit + index + 1 }}</td>
-              <td data-label="Sách">{{ loan.book_name }}<small v-if="loan.isbn" class="sub">ISBN {{ loan.isbn }}</small></td>
+              <td data-label="Sách">{{ loan.book_name }}<small v-if="loan.copy_code" class="sub mono">{{ loan.copy_code }}</small></td>
               <td data-label="Bạn đọc">{{ readerName(loan) }}</td>
               <td data-label="Ngày mượn" class="nowrap">{{ formatDate(loan.lent_on) }}</td>
               <td data-label="Hạn trả" class="nowrap">{{ formatDate(loan.due_on) }}</td>

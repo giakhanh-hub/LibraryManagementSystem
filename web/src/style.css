@@ -145,9 +145,69 @@ small.sub { display: block; }
 .image-full { display: block; margin: 0 auto; max-height: 70vh; }
 .detail-cover { max-height: 220px; margin-bottom: 12px; }
 
+/* Shelf labels: copy codes and places, as printed on a book spine */
+.mono, .spine, .barcode figcaption { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.spine { display: inline-block; white-space: nowrap; padding: 0 8px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 2px; background: var(--surface); font-size: .87rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nav-count { float: right; min-width: 20px; text-align: center; font-size: .8rem; color: #fff; background: var(--accent); border-radius: 10px; }
+
+/* Desk */
+.scan { margin-bottom: 16px; }
+.scan-label { display: block; font-weight: 600; margin-bottom: 4px; }
+.scan-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.scan-row .input { flex: 1 1 220px; min-height: 44px; font-size: 1.1rem; }
+.scan-row .btn { min-height: 44px; }
+.scan-video { display: block; width: 100%; max-width: 360px; margin-top: 8px; border-radius: 4px; }
+.desk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 16px; }
+.panel h2 { margin-top: 0; }
+.panel + .panel { margin-top: 16px; }
+
+/* Lists of books */
+.card-panel { max-width: 320px; margin-top: 24px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.cards li { display: grid; gap: 4px; align-content: start; }
+.cards img, .cards .no-cover { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border: 1px solid var(--line); border-radius: 2px; }
+.cards .no-cover { display: grid; place-items: center; padding: 8px; text-align: center; background: var(--accent-soft); }
+.plain { margin: 0; padding: 0; list-style: none; }
+.plain li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.plain + .btn, .plain + p, .dialog .plain { margin-bottom: 12px; }
+.dialog h2 ~ .cards, .dialog h2 + .cards { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+
+/* Charts */
+.chart { width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.chart .grid-line { stroke: var(--line); }
+.series-loans { fill: #12855c; background: #12855c; }
+.series-returns { fill: #a8611a; background: #a8611a; }
+.legend { display: flex; gap: 16px; margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: inherit; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.rank { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rank span:last-of-type { text-align: right; font-variant-numeric: tabular-nums; }
+.rank i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--accent); }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+
+/* Barcodes and printing */
+.barcode { margin: 0; text-align: center; }
+.barcode svg { display: block; width: 100%; height: 48px; fill: #000; background: #fff; }
+.barcode figcaption { font-size: .87rem; }
+.labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.label-card { padding: 10px; border: 1px dashed var(--line); background: #fff; text-align: center; break-inside: avoid; }
+.label-card p { margin: 0 0 4px; font-size: .87rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media print {
+  .topbar, .sidebar, .no-print, .actions, .steps { display: none !important; }
+  .with-sidebar { display: block; }
+  .content { padding: 0; }
+  body, :root { background: #fff; }
+}
+
 /* Wide tables need room; below this they become labelled rows. */
 @media (max-width: 1100px) {
   .with-sidebar .table, .dialog .table { display: block; overflow-x: auto; }
+  /* titles keep a readable width; the table scrolls instead */
+  .table td[data-label="Sách"], .table td[data-label^="Tên"], .table td[data-label="Bạn đọc"] { min-width: 170px; }
+  .table td[data-label="Kệ"], .table td[data-label="Vị trí kệ"] { white-space: nowrap; }
 }
 @media (max-width: 760px) {
   .with-sidebar { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
@@ -157,7 +217,7 @@ small.sub { display: block; }
   .topbar { padding: 0 12px; gap: 10px; }
   .account-name { display: none; }
   .content { padding: 16px 12px 40px; }
-  .field, .summary { grid-template-columns: minmax(0, 1fr); }
+  .field, .summary, .desk { grid-template-columns: minmax(0, 1fr); }
   .summary dt { border-bottom: 0; padding-bottom: 0; }
   .filters > label { max-width: none; flex-basis: 100%; }
   .table, .table tbody, .table tr, .table td, .with-sidebar .table, .dialog .table { display: block; width: 100%; }
@@ -178,4 +238,5 @@ small.sub { display: block; }
   .table td.row-actions .btn { margin: 0; }
   .table td.row-actions::before { content: none; }
   .tag { white-space: normal; }
+  .table td[data-label] { min-width: 0; white-space: normal; }
 }

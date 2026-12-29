@@ -1,9 +1,10 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import Barcode from '../components/Barcode.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
-import { formatDate, loanStatus } from '../lib/format'
+import { RESERVATION_STATES, formatDate, formatDateTime, loanStatus } from '../lib/format'
 import { request } from '../services/api'
 
 const data = ref(null)
@@ -13,12 +14,16 @@ const pending = ref(null)
 const busy = ref(false)
 const feedback = ref(null)
 let page = 1
+const holds = ref([])
+const cancelling = ref(null)
 
 async function load() {
   loading.value = !data.value
   error.value = ''
   try {
-    data.value = await request(`/api/my-loans?page=${page}`)
+    const [loans, reservations] = await Promise.all([request(`/api/my-loans?page=${page}`), request('/api/my-reservations')])
+    data.value = loans
+    holds.value = reservations.items
   } catch (failure) {
     error.value = failure.message
   } finally {
@@ -45,6 +50,21 @@ async function renew() {
     await load()
   }
 }
+async function cancel() {
+  const item = cancelling.value
+  busy.value = true
+  try {
+    await request(`/api/my-reservations/${item.id}`, { method: 'DELETE' })
+    feedback.value = { tone: 'success', text: `Đã hủy đặt “${item.book_name}”.` }
+  } catch (failure) {
+    feedback.value = { tone: 'error', text: failure.message }
+  } finally {
+    busy.value = false
+    cancelling.value = null
+    await load()
+  }
+}
+const active = item => item.state === 'waiting' || item.state === 'ready'
 const state = loan => loan.status === 'overdue' ? loanStatus(loan) : { text: loan.days_left === 0 ? 'Đến hạn hôm nay' : `Còn ${loan.days_left} ngày`, tone: 'ok' }
 </script>
 
@@ -52,7 +72,7 @@ const state = loan => loan.status === 'overdue' ? loanStatus(loan) : { text: loa
   <section>
     <h1>Sách của tôi</h1>
     <p v-if="feedback" class="alert" :class="`alert-${feedback.tone}`" role="status">{{ feedback.text }}</p>
-    <StateBlock :loading="loading" :error="error" :empty="data && !data.open.length && !data.history.total" empty-text="Bạn chưa mượn sách nào." @retry="load">
+    <StateBlock :loading="loading" :error="error" :empty="false" @retry="load">
       <template v-if="data">
         <dl class="figures">
           <div><dt>Đang mượn</dt><dd>{{ data.summary.open_count }} / {{ data.summary.max_books ?? '—' }}</dd><dd class="sub">{{ data.summary.type_label }}</dd></div>
@@ -73,11 +93,21 @@ const state = loan => loan.status === 'overdue' ? loanStatus(loan) : { text: loa
               <td data-label="Tình trạng"><span class="tag" :class="`tag-${state(loan).tone}`">{{ state(loan).text }}</span></td>
               <td class="row-actions">
                 <button v-if="loan.can_renew" type="button" class="btn btn-sm" @click="pending = loan; feedback = null">Gia hạn</button>
-                <span v-else-if="loan.renewals >= loan.max_renewals" class="muted">Hết lượt gia hạn</span>
+                <span v-else-if="loan.renew_blocked" class="muted">{{ loan.renew_blocked }}</span>
               </td>
             </tr>
           </tbody>
         </table>
+        <h2>Đặt trước</h2>
+        <p v-if="!holds.length" class="state">Bạn chưa đặt trước cuốn nào.</p>
+        <ul v-else class="plain">
+          <li v-for="item in holds" :key="item.id">
+            {{ item.book_name }}
+            <span class="tag" :class="`tag-${RESERVATION_STATES[item.state][1]}`">{{ RESERVATION_STATES[item.state][0] }}<template v-if="item.position">, thứ {{ item.position }}</template></span>
+            <small v-if="item.state === 'ready'" class="sub">Đến quầy nhận trước {{ formatDateTime(item.expires_at) }}.</small>
+            <button v-if="active(item)" type="button" class="link" @click="cancelling = item; feedback = null">Hủy đặt</button>
+          </li>
+        </ul>
         <h2>Lịch sử đã trả</h2>
         <p v-if="!data.history.total" class="state">Chưa có sách đã trả.</p>
         <template v-else>
@@ -97,6 +127,14 @@ const state = loan => loan.status === 'overdue' ? loanStatus(loan) : { text: loa
         </template>
       </template>
     </StateBlock>
+    <div v-if="data" class="panel card-panel">
+      <h2>Thẻ bạn đọc</h2>
+      <p class="muted">Đưa mã này cho thủ thư khi mượn sách.</p>
+      <Barcode :value="data.summary.card" />
+    </div>
+    <ConfirmDialog v-if="cancelling" title="Hủy đặt trước" confirm-label="Hủy đặt" danger :busy="busy" @confirm="cancel" @cancel="cancelling = null">
+      <p>Hủy đặt trước “{{ cancelling.book_name }}”? Bạn sẽ mất vị trí trong hàng chờ.</p>
+    </ConfirmDialog>
     <ConfirmDialog v-if="pending" title="Gia hạn sách" confirm-label="Gia hạn" :busy="busy" @confirm="renew" @cancel="pending = null">
       <p>Gia hạn “{{ pending.book_name }}” đến {{ formatDate(pending.renew_to) }}?</p>
     </ConfirmDialog>

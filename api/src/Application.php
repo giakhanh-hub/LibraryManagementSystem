@@ -119,6 +119,7 @@ final class Application
             ['GET', 'dashboard', $staff, [Reports::class, 'dashboard']],
             ['GET', 'reports', $staff, [Reports::class, 'export']],
             ['GET', 'audit', $staff, [Reports::class, 'audit']],
+            ['GET', 'library', null, [Reports::class, 'rules']],
             ['GET', 'settings', $staff, [Reports::class, 'settings']],
             ['POST', 'settings', $staff, [Reports::class, 'saveSettings']],
 

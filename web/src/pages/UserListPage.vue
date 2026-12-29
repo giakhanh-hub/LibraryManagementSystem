@@ -77,13 +77,15 @@ async function run() {
             <tr v-for="(user, index) in data.items" :key="user.id">
               <td data-label="STT">{{ (data.page - 1) * data.limit + index + 1 }}</td>
               <td data-label="Ảnh"><Thumb :src="assetUrl('avatar', user.avatar)" :alt="`Ảnh ${user.name}`" /></td>
-              <td data-label="Mã" class="nowrap">{{ user.member_code || '(chưa cấp)' }}</td>
+              <td data-label="Mã" class="nowrap">{{ user.member_code || '(chưa cấp)' }}
+                <small class="sub mono">{{ user.card }}</small></td>
               <td data-label="Tên người dùng">{{ user.name }}</td>
               <td data-label="Email" class="email">{{ user.email }}</td>
               <td data-label="Phân loại" class="nowrap">{{ READER_TYPES[user.type] }}</td>
               <td data-label="Trạng thái"><span class="tag" :class="{ pending: 'tag-muted', active: 'tag-ok', locked: 'tag-danger' }[user.status]">{{ USER_STATUSES[user.status] }}</span></td>
               <td class="row-actions">
                 <RouterLink class="btn btn-sm" :to="`/ban-doc/${user.id}/sua`">Sửa</RouterLink>
+                <RouterLink v-if="user.status === 'active'" class="btn btn-sm" :to="{ name: 'labels', query: { member_id: user.id } }">In thẻ</RouterLink>
                 <button v-if="user.reset_requested" type="button" class="btn btn-sm" @click="ask('reset', user)">Reset mật khẩu</button>
                 <button v-if="user.status === 'active'" type="button" class="btn btn-sm" @click="ask('lock', user)">Khóa</button>
                 <button v-if="user.status === 'locked'" type="button" class="btn btn-sm" @click="ask('unlock', user)">Mở khóa</button>
