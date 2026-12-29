@@ -340,15 +340,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-IBM Plex Sans and IBM Plex Mono (fonts)
+Nunito Sans (font)
 Licence: SIL Open Font License 1.1
 ========================================================================
 
-Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+Copyright 2016 The Nunito Sans Project Authors (https://github.com/Fonthausen/NunitoSans)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-
-This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------
