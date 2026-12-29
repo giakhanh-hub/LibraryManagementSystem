@@ -22,11 +22,19 @@ async function signedIn(login, password) {
   return person
 }
 const freshBook = (copies = 1) => {
-  db('INSERT INTO books (category_id, title, authors, copies) VALUES (1, ?, ?, ?)', ['Sách thử', 'Tác giả', copies])
-  return db('SELECT MAX(id) AS id FROM books')[0].id
+  db('INSERT INTO books (category_id, title, authors) VALUES (1, ?, ?)', ['Sách thử', 'Tác giả'])
+  const id = db('SELECT MAX(id) AS id FROM books')[0].id
+  for (let i = 1; i <= copies; i++) db('INSERT INTO book_copies (book_id, copy_code, barcode) VALUES (?, ?, ?)', [id, `T${id}-${i}`, `TB${id}x${i}`])
+  return id
 }
-const lend = (member_id, book_id, days = 7, options) =>
-  admin.post('/api/loans', { member_id, book_id, due_on: addDays(today(), days) }, options)
+// a free copy of the book, or any copy when none is free
+const copyOf = book => db('SELECT c.id FROM book_copies c LEFT JOIN loans l ON l.open_copy = c.id WHERE c.book_id = ? ORDER BY l.id IS NOT NULL, c.id LIMIT 1', [book])[0].id
+const basket = (member_id, books, days = 7) => ({ member_id, copy_ids: books.map(copyOf), due_on: addDays(today(), days) })
+const lend = async (member_id, book, days = 7, options) => {
+  const response = await admin.post('/api/loans', basket(member_id, [book], days), options)
+  if (response.status === 201) response.data.id = response.data.items[0].loan_id
+  return response
+}
 
 before(async () => {
   mail = await mailServer()
@@ -73,7 +81,7 @@ describe('protection', () => {
   })
 
   test('each role reaches only its own endpoints', async () => {
-    for (const path of ['/api/categories', '/api/books', '/api/members', '/api/loans', '/api/history', '/api/lending/books', '/api/lending/members', '/api/dashboard']) {
+    for (const path of ['/api/categories', '/api/books', '/api/members', '/api/loans', '/api/history', '/api/lending/members', '/api/dashboard', '/api/copies', '/api/reservations', '/api/audit', '/api/settings']) {
       assert.equal((await guest.get(path)).status, 401, path)
       assert.equal((await member.get(path)).status, 403, path)
       assert.equal((await admin.get(path)).status, 200, path)
@@ -174,12 +182,13 @@ describe('books', () => {
     assert.equal(edited.data.cover, cover)
   })
 
-  test('availability, catalogue and the quantity floor', async () => {
-    const open = db('SELECT COUNT(*) AS n FROM loans WHERE book_id = 1 AND returned_on IS NULL')[0].n
-    const book = (await admin.get('/api/books/1')).data
-    const low = await admin.post('/api/books/1', form({ ...value, isbn: book.isbn, quantity: String(open - 1) }))
-    assert.deepEqual(fields(low), ['quantity'])
-    await admin.post(`/api/books/${id}`, form({ ...value, quantity: '1' }))
+  test('availability, catalogue and the copy count', async () => {
+    // the copy count comes from the copies; editing the title cannot change it
+    const edit = await admin.post(`/api/books/${id}`, form({ ...value, quantity: '1' }))
+    assert.equal(edit.data.quantity, 2, edit.text)
+    const spare = db('SELECT id FROM book_copies WHERE book_id = ? ORDER BY id DESC LIMIT 1', [id])[0].id
+    assert.equal((await admin.post(`/api/copies/${spare}/status`, { service: 'withdrawn', reason: 'Thử nghiệm' })).status, 200)
+    assert.equal((await admin.get(`/api/books/${id}`)).data.quantity, 1)
     assert.equal((await lend(9, id)).status, 201)
     assert.ok((await admin.get('/api/books?status[]=out&limit=20')).data.items.some(b => b.id === id && b.available === 0))
     assert.ok((await admin.get('/api/books?status[]=available&limit=20')).data.items.every(b => b.available > 0))
@@ -395,34 +404,34 @@ describe('circulation', () => {
   test('borrowing rules', async () => {
     assert.match((await lend(4, 7)).errors.member_id, /không hoạt động/)
     assert.match((await lend(3, 9)).errors.member_id, /quá hạn/)
-    assert.match((await lend(1, 4)).errors.book_id, /cùng tên/)
+    assert.match((await lend(1, 4)).errors.copy_ids, /trùng tên/)
     assert.match((await lend(1, 7, 15)).errors.due_on, /tối đa 14 ngày/)
     assert.deepEqual(fields(await lend(1, 7, 0)), ['due_on'])
     const books = [1, 2, 3, 4, 5, 6].map(() => freshBook())
     db('DELETE FROM loans WHERE member_id = 12')
     for (const book of books.slice(0, 5)) assert.equal((await lend(12, book)).status, 201)
     assert.match((await lend(12, books[5])).errors.member_id, /đủ 5 cuốn/)
-    assert.match((await lend(11, books[0])).errors.book_id, /không còn/)
+    assert.match((await lend(11, books[0])).errors.copy_ids, /người khác mượn/)
   })
 
   test('the server decides the loan date, the librarian and the note limit', async () => {
-    const body = { member_id: 2, book_id: freshBook(3), due_on: addDays(today(), 3) }
+    const body = basket(2, [freshBook(3)], 3)
     assert.deepEqual(fields(await admin.post('/api/loans', { ...body, note: 'a'.repeat(501) })), ['note'])
     const saved = await admin.post('/api/loans', { ...body, note: 'a'.repeat(500), lent_on: '2000-01-01', lent_by: 999, renewals: 5 })
     assert.equal(saved.status, 201, saved.text)
-    const row = db('SELECT lent_on, lent_by, renewals, CHAR_LENGTH(note) AS length FROM loans WHERE id = ?', [saved.data.id])[0]
+    const row = db('SELECT lent_on, lent_by, renewals, CHAR_LENGTH(note) AS length FROM loans WHERE id = ?', [saved.data.items[0].loan_id])[0]
     assert.deepEqual(row, { lent_on: today(), lent_by: 1, renewals: 0, length: 500 })
   })
 
   test('conditions are checked again when saving after the preview', async () => {
     const book = freshBook()
-    const body = { member_id: 2, book_id: book, due_on: addDays(today(), 3) }
+    const body = basket(2, [book], 3)
     assert.equal((await admin.post('/api/loans?check=1', body)).status, 200)
     db("UPDATE members SET state = 'locked' WHERE id = 2")
     assert.deepEqual(fields(await admin.post('/api/loans', body)), ['member_id'])
     db("UPDATE members SET state = 'active' WHERE id = 2")
     assert.equal((await lend(10, book)).status, 201)
-    assert.deepEqual(fields(await admin.post('/api/loans', body)), ['book_id'])
+    assert.deepEqual(fields(await admin.post('/api/loans', body)), ['copy_ids'])
     assert.equal(db('SELECT COUNT(*) AS n FROM loans WHERE book_id = ?', [book])[0].n, 1)
   })
 
@@ -434,31 +443,34 @@ describe('circulation', () => {
     assert.deepEqual(await available(), [1, 1])
     await admin.post(`/api/loans/${id}/return`)
     assert.deepEqual(await available(), [2, 2])
-    assert.equal(db('SELECT copies FROM books WHERE id = ?', [book])[0].copies, 2, 'lending never rewrites the copy count')
+    assert.equal((await admin.get(`/api/books/${book}`)).data.quantity, 2, 'lending never changes the copy count')
   })
 
   test('the lending screen refuses bad parameters and never saves by accident', async () => {
-    const body = { member_id: 2, book_id: freshBook(), due_on: addDays(today(), 3) }
+    const body = basket(2, [freshBook()], 3)
     const count = () => db('SELECT COUNT(*) AS n FROM loans')[0].n
     const before = count()
     for (const value of ['0', 'true', '']) assert.equal((await admin.post(`/api/loans?check=${value}`, body)).status, 422, value)
-    for (const bad of [{ member_id: 'abc' }, { book_id: -1 }, { member_id: null }, { due_on: 20270101 }, { note: ['x'] }]) {
+    for (const bad of [{ member_id: 'abc' }, { copy_ids: [-1] }, { copy_ids: [] }, { copy_ids: 'x' }, { copy_ids: [body.copy_ids[0], body.copy_ids[0]] }, { copy_ids: [999999] }, { member_id: null }, { due_on: 20270101 }, { note: ['x'] }]) {
       assert.equal((await admin.post('/api/loans', { ...body, ...bad })).status, 422, JSON.stringify(bad))
     }
     assert.equal((await admin.get('/api/lending/members/999999')).status, 404)
     assert.equal((await admin.get('/api/lending/members/4')).status, 422)
     assert.equal((await admin.get('/api/lending/members/abc')).status, 404)
     for (const q of ['%', '_', "' OR 1=1 --"]) {
-      assert.equal((await admin.get(`/api/lending/books?q=${encodeURIComponent(q)}`)).data.total, 0, q)
+      assert.equal((await admin.get(`/api/copies?q=${encodeURIComponent(q)}`)).data.total, 0, q)
+      assert.equal((await admin.get(`/api/scan?code=${encodeURIComponent(q)}`)).status, 404, q)
     }
-    assert.equal((await admin.get('/api/lending/books')).data.items.length, 20)
-    assert.equal((await admin.get(`/api/lending/books?q=${'a'.repeat(101)}`)).status, 422)
+    assert.equal((await admin.get('/api/copies?limit=20')).data.items.length, 20)
+    assert.equal((await admin.get(`/api/copies?q=${'a'.repeat(101)}`)).status, 422)
+    assert.equal((await admin.get(`/api/scan?code=${'a'.repeat(41)}`)).status, 422)
     assert.equal(count(), before)
   })
 
   test('a failed insert is rolled back and hides the details', async () => {
     const run = statement => execFileSync(PHP, ['-r', `require 'api/src/bootstrap.php'; Library\\Database::pdo()->exec(${JSON.stringify(statement)});`], { cwd: root, env })
-    const body = { member_id: 2, book_id: freshBook(), due_on: addDays(today(), 3) }
+    const book = freshBook()
+    const body = basket(2, [book], 3)
     run("CREATE TRIGGER fail_loan BEFORE INSERT ON loans FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'secret detail'")
     try {
       const failed = await admin.post('/api/loans', body)
@@ -467,7 +479,7 @@ describe('circulation', () => {
     } finally {
       run('DROP TRIGGER fail_loan')
     }
-    assert.equal(db('SELECT COUNT(*) AS n FROM loans WHERE book_id = ?', [body.book_id])[0].n, 0)
+    assert.equal(db('SELECT COUNT(*) AS n FROM loans WHERE book_id = ?', [book])[0].n, 0)
     assert.equal((await admin.post('/api/loans', body)).status, 201)
   })
 
@@ -529,7 +541,8 @@ describe('circulation', () => {
     test('the last copy goes to one member', async () => {
       for (let round = 0; round < 5; round++) {
         const book = freshBook()
-        const results = await together([9, 10, 11].map(who => options => lend(who, book, 7, options)))
+        const body = [9, 10, 11].map(who => basket(who, [book]))
+        const results = await together(body.map(value => options => admin.post('/api/loans', value, options)))
         assert.deepEqual(statuses(results), [201, 422, 422], results.map(r => r.text).join('\n'))
         assert.equal(db('SELECT COUNT(*) AS n FROM loans WHERE book_id = ?', [book])[0].n, 1)
         db('DELETE FROM loans WHERE book_id = ?', [book])
@@ -540,7 +553,8 @@ describe('circulation', () => {
       db('DELETE FROM loans WHERE member_id = 12')
       for (let i = 0; i < 4; i++) assert.equal((await lend(12, freshBook())).status, 201)
       const books = [freshBook(), freshBook(), freshBook()]
-      await together(books.map(book => options => lend(12, book, 7, options)))
+      const values = books.map(book => basket(12, [book]))
+      await together(values.map(value => options => admin.post('/api/loans', value, options)))
       assert.equal(db('SELECT COUNT(*) AS n FROM loans WHERE member_id = 12 AND returned_on IS NULL')[0].n, 5)
     })
 
@@ -555,7 +569,8 @@ describe('circulation', () => {
     })
 
     test('a loan that waits too long for a lock is refused with a retry message', async () => {
-      const body = { member_id: 2, book_id: freshBook(), due_on: addDays(today(), 3) }
+      const book = freshBook()
+      const body = basket(2, [book], 3)
       const holder = spawn(PHP, ['-r', `require 'api/src/bootstrap.php'; $db = Library\\Database::pdo(); $db->beginTransaction();
         $db->query('SELECT id FROM members WHERE id = 2 FOR UPDATE')->fetchAll(); echo 'locked'; sleep(9);`], { cwd: root, env })
       try {
@@ -566,7 +581,7 @@ describe('circulation', () => {
         const response = await admin.post('/api/loans', body)
         assert.equal(response.status, 409, response.text)
         assert.match(response.message, /thử lại/)
-        assert.equal(db('SELECT COUNT(*) AS n FROM loans WHERE book_id = ?', [body.book_id])[0].n, 0)
+        assert.equal(db('SELECT COUNT(*) AS n FROM loans WHERE book_id = ?', [book])[0].n, 0)
       } finally {
         holder.kill()
       }
