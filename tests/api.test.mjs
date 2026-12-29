@@ -139,7 +139,7 @@ describe('categories', () => {
 
   test('search, page and delete', async () => {
     const page = (await admin.get('/api/categories?limit=10&page=2')).data
-    assert.deepEqual([page.total, page.items.length], [16, 6])
+    assert.deepEqual([page.total, page.total_pages, page.items.length], [16, 2, 6])
     assert.equal((await admin.get('/api/categories?q=CNTT')).data.total, 1)
     assert.equal((await admin.get('/api/categories?q=%25')).data.total, 0, 'percent is not a wildcard')
     assert.match((await admin.delete('/api/categories/1')).message, /Còn sách/)
