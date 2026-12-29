@@ -57,12 +57,12 @@ onMounted(() => {
       <button type="submit" class="btn btn-primary">Tìm sách</button>
     </form>
     <template v-if="mine">
-      <h2>Sách đang giữ</h2>
+      <h2>Đang mượn</h2>
       <p v-if="feedback" class="alert" :class="`alert-${feedback.tone}`" role="status">{{ feedback.text }}</p>
       <p v-if="!mine.open.length" class="state">Bạn không giữ cuốn sách nào.</p>
       <HeldLoans v-else :loans="mine.open" @start="feedback = null" @done="renewed" />
       <template v-if="holds.length">
-        <h2>Đang đặt trước</h2>
+        <h2>Đặt trước</h2>
         <ul class="hold-list">
           <li v-for="item in holds" :key="item.id">
             <BookCover class="small" :book-id="item.book_id" />

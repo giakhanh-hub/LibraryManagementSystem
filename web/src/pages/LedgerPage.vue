@@ -42,8 +42,8 @@ async function run() {
   <section>
     <div class="page-head"><h1>Sổ mượn – trả</h1><RouterLink class="btn btn-primary" to="/muon-sach">Mượn sách</RouterLink></div>
     <form class="filters" @submit.prevent="search">
-      <label>Sách<input v-model="filters.book" name="book" class="input" maxlength="100" placeholder="Tên, ISBN hoặc mã bản" /></label>
-      <label>Bạn đọc<input v-model="filters.reader" name="reader" class="input" maxlength="100" placeholder="Mã, tên hoặc email" /></label>
+      <label>Sách<input v-model="filters.book" name="book" class="input" maxlength="100" placeholder="Tên, ISBN, mã" /></label>
+      <label>Bạn đọc<input v-model="filters.reader" name="reader" class="input" maxlength="100" placeholder="Mã, tên, email" /></label>
       <label>Số ngày quá hạn
         <select v-model="filters.overdue_group" name="overdue_group" class="input">
           <option value="">Tất cả</option>

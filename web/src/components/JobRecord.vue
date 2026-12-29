@@ -56,7 +56,7 @@ const line = computed(() => {
       <template v-if="loan">
         <div><dt>Mã bản</dt><dd class="mono">{{ loan.copy_code || 'Chưa ghi' }}</dd></div>
         <div><dt>Gia hạn</dt><dd>{{ loan.renewals }} / {{ loan.max_renewals }} lần</dd></div>
-        <div v-if="loan.renew_blocked"><dt>Không gia hạn</dt><dd>{{ loan.renew_blocked }}</dd></div>
+        <div v-if="loan.renew_blocked"><dt>Không gia hạn</dt><dd>{{ loan.renew_blocked.replace(/\.$/, '') }}</dd></div>
         <div v-if="loan.note"><dt>Ghi chú</dt><dd>{{ loan.note }}</dd></div>
       </template>
       <template v-else-if="hold">

@@ -8,7 +8,7 @@ const props = defineProps({ book: { type: Object, required: true } })
 const MARKS = { available: 'free', on_loan: 'out', on_hold: 'held' }
 const availability = computed(() => {
   const { available, quantity, expected_date: expected } = props.book
-  if (available) return `Còn ${available} / ${quantity}`
+  if (available) return `Còn ${available}/${quantity}`
   return expected ? `Hết, dự kiến có lại ${formatDate(expected)}` : 'Hết'
 })
 const aside = computed(() => props.book.quantity - props.book.copies.length)
@@ -33,7 +33,7 @@ const aside = computed(() => props.book.quantity - props.book.copies.length)
         </li>
       </ul>
     </template>
-    <p v-if="aside > 0" class="hint">{{ aside }} bản khác đang bảo trì hoặc đã mất.</p>
+    <p v-if="aside > 0" class="hint">{{ aside }} bản khác đang bảo trì hoặc đã mất</p>
     <dl class="facts">
       <div><dt>ISBN</dt><dd class="mono">{{ book.isbn || '—' }}</dd></div>
       <div><dt>Nhà xuất bản</dt><dd>{{ [book.publisher, book.year].filter(Boolean).join(', ') || '—' }}</dd></div>

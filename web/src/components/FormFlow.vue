@@ -1,6 +1,7 @@
 <script setup>
 // enter -> confirm -> done, used by all create/edit pages
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import FilePicker from './FilePicker.vue'
 import Thumb from './Thumb.vue'
 
 const props = defineProps({
@@ -95,8 +96,7 @@ async function send(validateOnly) {
         <textarea v-else-if="field.type === 'textarea'" :id="`f-${field.name}`" v-model="values[field.name]" :name="field.name" class="input" rows="4" :aria-invalid="!!errors[field.name]"></textarea>
         <template v-else-if="field.type === 'file'">
           <Thumb v-if="previews[field.name] || field.current" :src="previews[field.name] || field.current" :alt="field.label" />
-          <input :id="`f-${field.name}`" type="file" :name="field.name" :accept="field.accept" :aria-invalid="!!errors[field.name]" @change="pick(field.name, $event)" />
-          <p v-if="values[field.name]" class="hint">Đã chọn: {{ values[field.name].name }}</p>
+          <FilePicker :id="`f-${field.name}`" :file="values[field.name]" :name="field.name" :accept="field.accept" :aria-invalid="!!errors[field.name]" @change="pick(field.name, $event)" />
         </template>
         <input v-else :id="`f-${field.name}`" v-model="values[field.name]" :type="field.type ?? 'text'" :name="field.name" class="input"
           :inputmode="field.inputmode" :autocomplete="field.type === 'password' ? 'new-password' : 'off'" :aria-invalid="!!errors[field.name]" />

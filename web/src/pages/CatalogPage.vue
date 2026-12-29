@@ -61,7 +61,7 @@ async function reserve() {
   }
 }
 const availability = book => book.available
-  ? `Còn ${book.available} / ${book.quantity}`
+  ? `Còn ${book.available}/${book.quantity}`
   : book.expected_date ? `Hết, dự kiến có lại ${formatDate(book.expected_date)}` : 'Hết'
 </script>
 
@@ -69,7 +69,7 @@ const availability = book => book.available
   <section>
     <div class="page-head"><h1>Tra cứu sách</h1></div>
     <form class="filters" @submit.prevent="search">
-      <label>Từ khóa<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên, tác giả, ISBN, chủ đề, kệ" /></label>
+      <label>Từ khóa<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên, tác giả, ISBN…" /></label>
       <label>Thể loại
         <select v-model="filters.category_id" name="category_id" class="input" @change="search">
           <option value="">Tất cả</option>

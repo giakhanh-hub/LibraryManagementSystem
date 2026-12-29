@@ -10,9 +10,9 @@ const initial = ref(id ? null : {})
 const url = `/api/categories${id ? `/${id}` : ''}`
 
 const fields = [
-  { name: 'code', label: 'Mã thể loại', required: true, hint: 'Chữ in hoa và số, tối đa 10 ký tự.' },
+  { name: 'code', label: 'Mã thể loại', required: true, hint: 'Chữ in hoa và số, tối đa 10 ký tự' },
   { name: 'name', label: 'Tên thể loại', required: true },
-  { name: 'position', label: 'Thứ tự hiển thị', inputmode: 'numeric', required: true, hint: '0–999; số nhỏ hiển thị trước.' },
+  { name: 'position', label: 'Thứ tự hiển thị', inputmode: 'numeric', required: true, hint: '0–999; số nhỏ hiển thị trước' },
 ]
 const submit = (values, check) => request(url + (check ? '?check=1' : ''), { method: 'POST', body: values })
 

@@ -1,5 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import FilePicker from '../components/FilePicker.vue'
 import Thumb from '../components/Thumb.vue'
 import { READER_TYPES } from '../lib/format'
 import { formData } from '../lib/forms'
@@ -10,7 +11,7 @@ const loadError = ref('')
 const info = reactive({ name: '', avatar: null, busy: false, errors: {}, feedback: null })
 const secret = reactive({ current_password: '', password: '', password_confirm: '', busy: false, errors: {}, feedback: null })
 const preview = ref('')
-const fileInput = ref(null)
+const saves = ref(0) // a new key empties the file input
 
 onMounted(async () => {
   try {
@@ -49,7 +50,7 @@ async function saveInfo() {
   if (!saved) return
   profile.value = saved
   pick({ target: { files: [] } })
-  fileInput.value.value = ''
+  saves.value++
   await loadSession()
 }
 
@@ -84,7 +85,7 @@ const PASSWORD_FIELDS = [['current_password', 'Mật khẩu hiện tại'], ['pa
           <label class="label" for="avatar">Ảnh đại diện</label>
           <div>
             <Thumb v-if="preview || profile.avatar" :src="preview || assetUrl('avatar', profile.avatar)" alt="Ảnh đại diện" />
-            <input id="avatar" ref="fileInput" type="file" name="avatar" accept=".jpg,.jpeg,.png,.gif" @change="pick" />
+            <FilePicker id="avatar" :key="saves" :file="info.avatar" name="avatar" accept=".jpg,.jpeg,.png,.gif" @change="pick" />
             <p v-if="info.errors.avatar" class="field-error">{{ info.errors.avatar }}</p>
           </div>
         </div>

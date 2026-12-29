@@ -48,7 +48,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
   <form class="quickbox" role="search" @submit.prevent="submit">
     <Search :size="16" :stroke-width="1.5" aria-hidden="true" />
     <input ref="input" v-model="text" class="input" maxlength="100" autocomplete="off"
-      aria-label="Quét mã hoặc tìm sách" placeholder="Quét mã hoặc tìm sách" />
+      aria-label="Quét mã hoặc tìm sách" placeholder="Tìm hoặc quét mã" />
     <kbd aria-hidden="true">Ctrl K</kbd>
   </form>
 </template>

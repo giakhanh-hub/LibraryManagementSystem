@@ -54,7 +54,7 @@ async function submit() {
         <div>
           <p v-if="errors.login" class="field-error">{{ errors.login }}</p>
           <input id="login" v-model="form.login" name="login" class="input" autocomplete="username" :aria-invalid="!!errors.login" />
-          <p class="hint">Bạn đọc nhập email, thủ thư nhập mã đăng nhập.</p>
+          <p class="hint">Bạn đọc nhập email, thủ thư nhập mã đăng nhập</p>
         </div>
       </div>
       <div class="field">

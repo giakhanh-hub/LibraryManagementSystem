@@ -62,7 +62,7 @@ async function remove() {
           <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
         </select>
       </label>
-      <label>Từ khóa<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên, tác giả, ISBN, từ khóa, kệ, mã bản" /></label>
+      <label>Từ khóa<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên, ISBN, kệ…" /></label>
       <fieldset class="choices"><legend>Tình trạng</legend>
         <label><input v-model="filters.status" type="checkbox" value="available" /> Còn sách</label>
         <label><input v-model="filters.status" type="checkbox" value="out" /> Hết sách</label>

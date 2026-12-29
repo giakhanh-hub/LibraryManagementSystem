@@ -46,7 +46,7 @@ async function renew() {
         <div class="used" aria-hidden="true"><i :style="{ width: `${used(loan)}%` }"></i></div>
         <small>Mượn {{ formatDate(loan.lent_on) }} · đã gia hạn {{ loan.renewals }}/{{ loan.max_renewals }} lần</small>
         <button v-if="loan.can_renew" type="button" class="btn btn-light" @click="ask(loan)">Gia hạn</button>
-        <small v-else-if="loan.renew_blocked">{{ loan.renew_blocked }}</small>
+        <small v-else-if="loan.renew_blocked">{{ loan.renew_blocked.replace(/\.$/, '') }}</small>
       </BookBand>
     </li>
   </ul>

@@ -109,7 +109,7 @@ watch(() => route.query.code, code => {
         <input id="note" v-model="note" class="input" maxlength="500" :aria-invalid="!!errors.note" />
         <p v-if="errors.note" class="field-error">{{ errors.note }}</p>
       </div>
-      <p v-if="condition === 'damaged'" class="hint">Bản này sẽ chuyển sang bảo trì.</p>
+      <p v-if="condition === 'damaged'" class="hint">Bản này sẽ chuyển sang bảo trì</p>
       <p v-if="condition === 'lost'" class="hint">Bản này sẽ được ghi là mất. Hệ thống không tự tính tiền phạt.</p>
       <div class="actions">
         <button type="button" class="btn" :disabled="busy" @click="current = null; scanner.focus()">Hủy</button>
