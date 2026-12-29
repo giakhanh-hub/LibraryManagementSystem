@@ -66,6 +66,8 @@ The script dumps the database with `mysqldump`, then applies the files in `db/mi
 
 The upgrade turns each title's copy count into that many copies with their own codes. Past loans keep no copy, because nothing records which physical book they were; they are matched when the book comes back or stay as history.
 
+Accounts that registered themselves and have no reader code yet become students, since registration used to make them teachers. A librarian can change the type afterwards.
+
 To go back, load the dump into an empty database and run the previous version of the code:
 
 ```sh

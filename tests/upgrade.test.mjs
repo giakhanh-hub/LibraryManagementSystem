@@ -20,6 +20,10 @@ function firstSchema() {
 
 test('existing loans survive the upgrade and the backup restores the old database', () => {
   firstSchema()
+  // registered under the old rule: a teacher nobody had reviewed
+  sql(env, `INSERT INTO members (member_type, full_name, email, password_hash, state) VALUES ('teacher', 'Tự Đăng Ký', 'cu@example.com', '-', 'active')`)
+  const teachers = () => sql(env, "SELECT COUNT(*) AS n FROM members WHERE member_type = 'teacher' AND member_code IS NOT NULL")[0].n
+  const reviewed = teachers()
   const before = counts()
   const copies = sql(env, 'SELECT SUM(copies) AS n FROM books')[0].n
   const folder = temporaryDirectory()
@@ -29,6 +33,8 @@ test('existing loans survive the upgrade and the backup restores the old databas
     assert.throws(() => migrate([]), 'a backup choice is required')
     assert.match(migrate([`--backup=${backup}`]), /002-library-operations, 003-password-reset/)
     assert.deepEqual(counts(), before)
+    assert.equal(sql(env, "SELECT member_type FROM members WHERE email = 'cu@example.com'")[0].member_type, 'student')
+    assert.equal(teachers(), reviewed, 'accounts with a reader code keep their type')
     assert.equal(sql(env, 'SELECT COUNT(*) AS n FROM book_copies')[0].n, Number(copies))
     assert.equal(sql(env, 'SELECT COUNT(*) AS n FROM loans WHERE copy_id IS NOT NULL')[0].n, 0, 'no copy is invented for old loans')
     assert.doesNotMatch(migrate(['--no-backup']), /00[23]-/, 'running again changes nothing')
