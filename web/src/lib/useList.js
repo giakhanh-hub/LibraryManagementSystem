@@ -73,9 +73,22 @@ export function useList(path, defaults) {
     return router.push(target)
   }
 
+  // text filters apply shortly after typing stops
+  let typing
+  for (const key of ['q', 'book', 'reader'].filter(name => name in defaults)) {
+    watch(() => filters[key], value => {
+      clearTimeout(typing)
+      if (value === (route.query[key] ?? defaults[key])) return
+      typing = setTimeout(() => go({ [key]: value, page: 1 }), 350)
+    })
+  }
+
   const path0 = route.path
   watch(() => route.fullPath, () => { if (route.path === path0) load() }, { immediate: true })
-  onBeforeUnmount(() => controller?.abort())
+  onBeforeUnmount(() => {
+    clearTimeout(typing)
+    controller?.abort()
+  })
 
   return {
     filters, data, loading, error, errors, reload: load,

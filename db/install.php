@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../api/src/bootstrap.php';
+require __DIR__ . '/Migrator.php';
 
 use Library\Config;
 use Library\Database;
@@ -30,19 +31,17 @@ if ($server->query('SHOW TABLES')->fetchColumn() !== false) {
     exit(1);
 }
 
-$run = static function (string $file) use ($server): void {
-    foreach (preg_split('/;\s*$/m', (string) file_get_contents($file)) as $statement) {
-        $statement = trim((string) preg_replace('/^--.*$/m', '', $statement));
-        if ($statement !== '') {
-            $server->exec($statement);
-        }
-    }
-};
-$run(__DIR__ . '/schema.sql');
+Migrator::runFile($server, __DIR__ . '/schema.sql');
 if ($seed) {
+    // seed.sql has the first schema's shape, so it goes in before the migrations
     $hash = $server->quote(password_hash($password, PASSWORD_DEFAULT));
     $server->exec("SET @demo_hash = $hash");
-    $run(__DIR__ . '/seed.sql');
+    Migrator::runFile($server, __DIR__ . '/seed.sql');
+}
+Migrator::migrate($server);
+if ($seed) {
+    require __DIR__ . '/seed.php';
+    seed();
     foreach (glob(__DIR__ . '/demo/covers/*.jpg') as $cover) {
         copy($cover, __DIR__ . '/../api/storage/uploads/cover/' . basename($cover)) || exit("Could not copy a demo cover.\n");
     }

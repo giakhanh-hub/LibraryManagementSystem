@@ -32,6 +32,9 @@ jobs:
       DB_PORT: '3306'
       DB_USER: root
       DB_PASS: ci-only-password
+      MYSQL: mariadb
+      MYSQLDUMP: mariadb-dump
+      MYSQL_PWD: ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -43,6 +46,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y mariadb-client
       - run: npm ci --prefix web
       - run: npm exec --prefix web -- playwright install --with-deps chromium
       - name: Production build
@@ -51,7 +55,43 @@ jobs:
         run: php tests/rules.php
       - name: API
         run: node --test tests/api.test.mjs
+      - name: Library workflows
+        run: node --test tests/library.test.mjs
+      - name: Security
+        run: node --test tests/security.test.mjs
       - name: Account security
         run: node --test tests/account-security.test.mjs
+      - name: Migration from the first schema
+        run: node --test tests/upgrade.test.mjs
       - name: Browser end to end
         run: node --test tests/e2e.test.mjs
+
+  docker:
+    name: Docker Compose install and restart
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEMO_PASSWORD: ci-demo-Pass1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm exec --prefix web -- playwright install --with-deps chromium
+      - name: Start from empty volumes
+        run: |
+          sed -e 's/^DB_PASSWORD=.*/DB_PASSWORD=ci-only-db-password/' -e 's/^SEED_DEMO=.*/SEED_DEMO=1/' \
+              -e "s/^DEMO_PASSWORD=.*/DEMO_PASSWORD=$DEMO_PASSWORD/" .env.example > .env
+          docker compose up -d --build --wait
+      - name: Smoke test
+        run: SMOKE_STATE=$RUNNER_TEMP/smoke.json node --test tests/smoke.mjs
+      - name: Recreate the containers and check the data survived
+        run: |
+          docker compose down
+          docker compose up -d --wait
+          SMOKE_STATE=$RUNNER_TEMP/smoke.json node --test tests/smoke.mjs
+      - if: failure()
+        run: docker compose logs

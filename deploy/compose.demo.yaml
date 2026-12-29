@@ -1,0 +1,61 @@
+# Public demo: invented data, most writes refused, data put back on a timer. See docs/demo.md.
+#   docker compose -f compose.yaml -f deploy/compose.demo.yaml up -d --build --wait
+# Its own project name, so the reset can never reach the volumes of a real installation.
+name: library-demo
+
+x-demo: &demo
+  DEMO_MODE: "1"
+  SEED_DEMO: "1"
+  DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env; visitors will see it}
+  DEMO_RESET_HOURS: ${DEMO_RESET_HOURS:-6}
+  APP_URL: ${DEMO_URL:-https://${DEMO_DOMAIN:?Set DEMO_DOMAIN in .env}}
+  API_URL: ${DEMO_URL:-https://${DEMO_DOMAIN}}
+  COOKIE_SECURE: "1"
+  MAIL_TRANSPORT: file
+
+services:
+  setup:
+    environment: *demo
+  api:
+    environment: *demo
+  scheduler:
+    environment: *demo
+
+  reset:
+    image: library-api
+    command: [php, /srv/app/docker/reset.php]
+    user: www-data
+    init: true
+    restart: unless-stopped
+    environment:
+      <<: *demo
+      DB_HOST: db
+      DB_NAME: library
+      DB_USER: library
+      DB_PASS: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - uploads:/srv/app/api/storage/uploads
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  web:
+    volumes:
+      - ./deploy/nginx-demo.conf:/etc/nginx/conf.d/00-demo.conf:ro
+
+  # HTTPS with a certificate obtained automatically for DEMO_DOMAIN
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${DEMO_HTTP_PORT:-80}:80"
+      - "${DEMO_HTTPS_PORT:-443}:443"
+    environment:
+      DEMO_DOMAIN: ${DEMO_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  certificates:

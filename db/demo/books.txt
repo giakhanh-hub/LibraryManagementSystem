@@ -1,0 +1,75 @@
+# title|author|category code|keywords   (books 25 onwards; all invented)
+Lập trình Python qua dự án nhỏ|Vương Hải Đăng|CNTT|lập trình python, thực hành, người mới
+Cấu trúc dữ liệu dễ hình dung|Vương Hải Đăng|CNTT|lập trình, cấu trúc dữ liệu, thuật toán
+Thiết kế cơ sở dữ liệu từ đầu|Phan Yến Nhi|CNTT|cơ sở dữ liệu, sql, mô hình
+Tối ưu truy vấn SQL|Phan Yến Nhi|CNTT|sql, chỉ mục, cơ sở dữ liệu
+Mạng máy tính cho người tò mò|Thái Khôi Nguyên|CNTT|mạng máy tính, internet, giao thức
+Kiểm thử phần mềm thực dụng|Thái Khôi Nguyên|CNTT|kiểm thử, phần mềm, chất lượng
+An toàn thông tin mỗi ngày|Trịnh Bích Ngọc|CNTT|bảo mật, mật khẩu, internet
+Giao diện web dễ tiếp cận|Trịnh Bích Ngọc|CNTT|giao diện, web, khả năng tiếp cận
+Rừng ngập mặn quê tôi|Đoàn Phú Quý|TNMT|rừng, sinh thái, ven biển
+Nước ngầm và đời sống|Đoàn Phú Quý|TNMT|nước, môi trường, tài nguyên
+Trồng cây trong phố|Đoàn Phú Quý|TNMT|cây xanh, vườn, đô thị
+Khí hậu kể chuyện|Lạc Bảo Yến|TNMT|khí hậu, thời tiết, môi trường
+Loài chim bên đầm lầy|Lạc Bảo Yến|TNMT|chim, đa dạng sinh học, đầm lầy
+Hình học bằng giấy gấp|Hồ Minh Khang|TOAN|hình học, gấp giấy, trực quan
+Xác suất trong trò chơi|Hồ Minh Khang|TOAN|xác suất, trò chơi, thống kê
+Thống kê không đáng sợ|Nghiêm Tấn Phát|TOAN|thống kê, dữ liệu, biểu đồ
+Đại số bắt đầu từ đâu|Hồ Minh Khang|TOAN|đại số, phương trình, căn bản
+Kể chuyện bằng dữ liệu|Nghiêm Tấn Phát|TOAN|dữ liệu, biểu đồ, trình bày
+Sổ chi tiêu của sinh viên|Lương Thu Thảo|TAICHINH|chi tiêu, tiết kiệm, sinh viên
+Lãi kép giải thích chậm|Lương Thu Thảo|TAICHINH|lãi suất, đầu tư, tiết kiệm
+Đọc báo cáo tài chính|Mạc Thu Hiền|TAICHINH|kế toán, báo cáo tài chính, doanh nghiệp
+Bảo hiểm cho người trẻ|Lương Thu Thảo|TAICHINH|bảo hiểm, rủi ro, chi tiêu
+Quản lý dự án bằng bảng việc|Bùi Anh Tuấn|DUAN|dự án, lập kế hoạch, nhóm
+Ước lượng cho đỡ lệch|Bùi Anh Tuấn|DUAN|ước lượng, tiến độ, dự án
+Họp ít làm nhiều|Diệp Quang Vinh|DUAN|cuộc họp, nhóm, giao tiếp
+Viết yêu cầu rõ ràng|Diệp Quang Vinh|DUAN|yêu cầu, tài liệu, dự án
+Rủi ro nhìn từ sớm|Bùi Anh Tuấn|DUAN|rủi ro, dự án, kế hoạch
+Ngữ pháp tiếng Anh bằng ví dụ|Ngô Kim Oanh|NGONNGU|tiếng anh, ngữ pháp, tự học
+Phát âm tiếng Anh từ con số không|Ngô Kim Oanh|NGONNGU|tiếng anh, phát âm, nghe nói
+Chữ Hán qua hình vẽ|Khổng Mai Chi|NGONNGU|chữ hán, ghi nhớ, tự học
+Tiếng Hàn trong bếp|Khổng Mai Chi|NGONNGU|tiếng hàn, giao tiếp, ẩm thực
+Viết tiếng Việt gọn gàng|Chu Nhật Minh|NGONNGU|tiếng việt, viết, biên tập
+Bến đò ngày gió|Dương Hạ Vi|TRUYEN|tiểu thuyết, miền sông nước, gia đình
+Căn gác số bảy|Dương Hạ Vi|TRUYEN|tiểu thuyết, thành phố, tuổi trẻ
+Người thợ sửa đồng hồ|Vi Thanh Sương|TRUYEN|truyện, ký ức, bí ẩn
+Ngọn đèn cuối phố|Vi Thanh Sương|TRUYEN|truyện ngắn, bí ẩn, đêm
+Mùa nước lên|Dương Hạ Vi|TRUYEN|tiểu thuyết, miền sông nước, tuổi thơ
+Chuyến tàu không ghi giờ|Vi Thanh Sương|TRUYEN|truyện, du hành, bí ẩn
+Lá thư gửi muộn|Hà An Nhiên|THO|thơ, ký ức, gia đình
+Gió qua đồng bãi|Hà An Nhiên|THO|thơ, quê hương, thiên nhiên
+Những buổi sáng chậm|Hà An Nhiên|THO|tản văn, đời sống, bình yên
+Quán cóc đầu ngõ|Âu Đức Kiên|THO|tản văn, phố, đời sống
+Sổ tay đi bộ trong thành phố|Âu Đức Kiên|SUDIA|đô thị, đi bộ, địa lý
+Theo dòng sông Đà|Kiều Văn Lộc|SUDIA|sông, du khảo, địa lý
+Chợ phiên vùng cao|Kiều Văn Lộc|SUDIA|du khảo, văn hóa, miền núi
+Đọc bản đồ cho vui|Kiều Văn Lộc|SUDIA|bản đồ, địa lý, khám phá
+Làng nghề còn lại|Âu Đức Kiên|SUDIA|làng nghề, lịch sử, văn hóa
+Hợp đồng thuê nhà cần biết|Mạc Thu Hiền|LUAT|hợp đồng, thuê nhà, quyền lợi
+Lao động lần đầu|Mạc Thu Hiền|LUAT|lao động, hợp đồng, sinh viên
+Quyền riêng tư trên mạng|Mạc Thu Hiền|LUAT|riêng tư, internet, pháp luật
+Mua bán qua mạng và pháp luật|Mạc Thu Hiền|LUAT|mua bán, người tiêu dùng, pháp luật
+Ngủ đủ để học tốt|Chu Nhật Minh|TAMLY|giấc ngủ, học tập, sức khỏe
+Trò chuyện khi căng thẳng|Chu Nhật Minh|TAMLY|căng thẳng, giao tiếp, lắng nghe
+Thói quen nhỏ|Uông Gia Huy|TAMLY|thói quen, động lực, học tập
+Tập trung giữa nhiều thông báo|Uông Gia Huy|TAMLY|tập trung, điện thoại, học tập
+Bạn bè và ranh giới|Chu Nhật Minh|TAMLY|quan hệ, giao tiếp, cảm xúc
+Phối màu cho người không học vẽ|Quách Lam Giang|THIETKE|màu sắc, thiết kế, bố cục
+Chữ và khoảng trắng|Quách Lam Giang|THIETKE|typography, bố cục, thiết kế
+Phác thảo ý tưởng nhanh|Quách Lam Giang|THIETKE|phác thảo, ý tưởng, thiết kế
+Chụp ảnh sách đẹp|Tô Diệu Linh|THIETKE|nhiếp ảnh, ánh sáng, bố cục
+Arduino cho buổi chiều rảnh|Lý Công Thành|DIENTU|arduino, mạch điện, thực hành
+Hàn mạch lần đầu|Lý Công Thành|DIENTU|hàn mạch, linh kiện, thực hành
+Cảm biến quanh nhà|Lý Công Thành|DIENTU|cảm biến, tự động hóa, mạch điện
+Năng lượng mặt trời tại nhà|Lý Công Thành|DIENTU|năng lượng, pin mặt trời, mạch điện
+Vật liệu xây nhà phố|Kiều Văn Lộc|XAYDUNG|vật liệu, nhà ở, xây dựng
+Đọc bản vẽ nhà ở|Âu Đức Kiên|XAYDUNG|bản vẽ, nhà ở, xây dựng
+Chống thấm đúng chỗ|Âu Đức Kiên|XAYDUNG|chống thấm, sửa nhà, xây dựng
+Móng và nền đất|Kiều Văn Lộc|XAYDUNG|nền móng, địa chất, xây dựng
+Ghi chú thông minh|Tô Diệu Linh|KYNANG|ghi chép, ghi nhớ, học tập
+Thuyết trình không run|Diệp Quang Vinh|KYNANG|thuyết trình, giao tiếp, tự tin
+Tự học có kế hoạch|Uông Gia Huy|KYNANG|tự học, kế hoạch, thói quen
+Đọc nhanh mà vẫn hiểu|Uông Gia Huy|KYNANG|đọc sách, tập trung, học tập
+Quản lý thời gian mùa thi|Bùi Anh Tuấn|KYNANG|thời gian, ôn thi, kế hoạch
+Tìm tài liệu đáng tin|Tô Diệu Linh|KYNANG|tra cứu, nguồn tin, nghiên cứu

@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
+import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
 import { formatDate, loanStatus, READER_TYPES, readerName } from '../lib/format'
 import { query, request } from '../services/api'
@@ -36,7 +37,7 @@ async function load() {
   error.value = ''
   errors.value = {}
   try {
-    const result = await request(`/api/history${query({ ...applied(), mode: mode.value })}`)
+    const result = await request(`/api/history${query({ ...applied(), mode: mode.value, page: route.query.page })}`)
     if (call === latest) data.value = { ...result, mode: mode.value }
   } catch (failure) {
     if (call !== latest) return
@@ -58,7 +59,8 @@ function search() {
   if (JSON.stringify(next) === JSON.stringify(route.query)) load()
   else router.push({ query: next })
 }
-const changeMode = event => router.push({ query: { ...route.query, mode: event.target.value } })
+const changeMode = event => router.push({ query: { ...route.query, mode: event.target.value, page: undefined } })
+const setPage = page => router.push({ query: { ...route.query, page } })
 
 async function openDetail(item) {
   const id = byBook.value ? { book_id: item.book_id } : { member_id: item.member_id }
@@ -113,6 +115,7 @@ async function openDetail(item) {
           </tr>
         </tbody>
       </table>
+      <Pager v-if="data && data.mode === mode" :data="data" :sizes="false" @page="setPage" />
     </StateBlock>
     <AppModal v-if="detail" title="Chi tiết lịch sử mượn" wide @close="detail = null">
       <p><strong>{{ detail.title }}</strong><span v-if="detail.items"> · {{ detail.items.length }} lượt mượn</span></p>

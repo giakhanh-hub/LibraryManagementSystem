@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace Library\Controllers;
 
+use Library\Audit;
 use Library\Config;
 use Library\Database;
+use Library\Demo;
 use Library\HttpError;
 use Library\Mailer;
 use Library\Request;
@@ -43,6 +45,8 @@ final class AccountController
         // dummy hash at the current cost: same response time for unknown accounts
         $dummy = sprintf('$2y$%02d$usesomesillystringforsalt$', PHP_VERSION_ID >= 80400 ? 12 : 10);
         if (!password_verify($password, $row['password_hash'] ?? $dummy) || $row === null) {
+            // demo visitors share the log, so what they typed stays out of it
+            Audit::record('session.sign_in', null, null, Demo::on() ? [] : ['login' => mb_substr($login, 0, 100)], 'denied');
             throw new HttpError(401, 'Thông tin đăng nhập không đúng.');
         }
         // only failures count against the limit
@@ -57,6 +61,8 @@ final class AccountController
             Database::run('UPDATE members SET last_login_at = NOW() WHERE id = ?', [$row['id']]);
         }
         Session::signIn($staff ? 'admin' : 'user', $row['id'], $row['password_hash']);
+        Audit::actor(Session::user());
+        Audit::record('session.sign_in');
         return [200, Session::snapshot(), 'Đã đăng nhập.'];
     }
 
@@ -200,6 +206,7 @@ final class AccountController
         if (!is_int($result)) {
             throw new HttpError(422, $result === 'expired' ? 'Liên kết đã hết hạn. Hãy gửi lại yêu cầu.' : $invalid);
         }
+        Audit::record('account.password_reset', 'member', $result);
         return [200, null, 'Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.'];
     }
 
@@ -208,7 +215,7 @@ final class AccountController
         return Database::one(
             'SELECT email, member_code, member_type AS type, full_name AS name, photo AS avatar FROM members WHERE id = ?',
             [$id],
-        );
+        ) + ['card' => MemberController::card($id)];
     }
 
     public static function profile(Request $request, array $member): array
@@ -252,6 +259,7 @@ final class AccountController
         $new = password_hash($password, PASSWORD_DEFAULT);
         Database::update('members', $member['id'], ['password_hash' => $new]);
         Session::passwordChanged($new);
+        Audit::record('account.password_change', 'member', $member['id']);
         // an older link must not override the password just chosen
         Database::run('DELETE FROM password_resets WHERE member_id = ?', [$member['id']]);
         return [200, null, 'Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.'];

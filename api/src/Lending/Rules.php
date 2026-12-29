@@ -23,11 +23,13 @@ final class Rules
      *
      * @param ?array $member state, open, overdue
      * @param ?array $policy max_open, loan_days
-     * @param ?array $book   available, held (the member already has this title)
+     * @param array  $items  one per scanned copy: book_id, title, state, mine (held for this member),
+     *                       held (member already has this title), stock (free copies of the title)
      */
-    public static function refusals(?array $member, ?array $policy, ?array $book, string $dueOn, string $today): array
+    public static function refusals(?array $member, ?array $policy, array $items, string $dueOn, string $today): array
     {
         $errors = [];
+        $count = count($items);
         if ($member === null) {
             $errors['member_id'] = 'Không tìm thấy người mượn.';
         } elseif ($member['state'] !== 'active') {
@@ -38,14 +40,36 @@ final class Rules
             $errors['member_id'] = "Còn {$member['overdue']} sách quá hạn, cần trả trước khi mượn thêm.";
         } elseif ($member['open'] >= $policy['max_open']) {
             $errors['member_id'] = "Đã giữ đủ {$policy['max_open']} cuốn được phép mượn.";
+        } elseif ($member['open'] + $count > $policy['max_open']) {
+            $left = $policy['max_open'] - $member['open'];
+            $errors['member_id'] = "Chỉ còn mượn thêm được $left cuốn, đang chọn $count.";
         }
 
-        if ($book === null) {
-            $errors['book_id'] = 'Không tìm thấy sách.';
-        } elseif ($book['held']) {
-            $errors['book_id'] = 'Người này đang giữ một cuốn cùng tên.';
-        } elseif ($book['available'] < 1) {
-            $errors['book_id'] = 'Sách không còn cuốn nào trong kho.';
+        $titles = [];
+        foreach ($items as $item) {
+            $problem = null;
+            if (!in_array($item['state'], ['available', 'on_hold'], true)) {
+                $problem = match ($item['state']) {
+                    'on_loan' => 'đang được người khác mượn',
+                    'maintenance' => 'đang bảo trì',
+                    'lost' => 'đã ghi nhận mất',
+                    default => 'đã ngừng lưu thông',
+                };
+            } elseif ($item['state'] === 'on_hold' && !$item['mine']) {
+                $problem = 'đang giữ cho người đặt trước';
+            } elseif ($item['held'] || isset($titles[$item['book_id']])) {
+                $problem = 'trùng tên sách người này đang mượn';
+            } elseif (!$item['mine'] && $item['stock'] < 1) {
+                $problem = 'không còn bản nào để cho mượn';
+            }
+            $titles[$item['book_id']] = true;
+            if ($problem !== null) {
+                $errors['copy_ids'] = "“{$item['title']}” $problem.";
+                break;
+            }
+        }
+        if ($count === 0) {
+            $errors['copy_ids'] = 'Chưa chọn bản sách nào.';
         }
 
         if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $dueOn, $part) !== 1 || !checkdate((int) $part[2], (int) $part[3], (int) $part[1])) {
@@ -59,20 +83,28 @@ final class Rules
     }
 
     /**
-     * New due date, or null if the loan can't be renewed.
+     * Why a loan cannot be renewed, or null if it can.
      *
      * @param array  $loan   due_on, returned_on, renewals
      * @param ?array $policy renewal_days, max_renewals
      */
-    public static function renewalDate(array $loan, ?array $policy, string $today): ?string
+    public static function renewalRefusal(array $loan, ?array $policy, string $today, bool $active = true, int $waiting = 0): ?string
     {
-        if (
-            $policy === null || $policy['renewal_days'] < 1 || $loan['returned_on'] !== null
-            || $loan['due_on'] < $today || $loan['renewals'] >= $policy['max_renewals']
-        ) {
-            return null;
-        }
-        return self::addDays($loan['due_on'], (int) $policy['renewal_days']);
+        return match (true) {
+            $loan['returned_on'] !== null => 'Sách đã được trả.',
+            $loan['due_on'] < $today => 'Phiếu đã quá hạn.',
+            $policy === null || $policy['renewal_days'] < 1 || $loan['renewals'] >= $policy['max_renewals'] => 'Đã hết lượt gia hạn.',
+            !$active => 'Tài khoản đang không hoạt động.',
+            $waiting > 0 => 'Có người đang chờ cuốn này.',
+            default => null,
+        };
+    }
+
+    public static function renewalDate(array $loan, ?array $policy, string $today, bool $active = true, int $waiting = 0): ?string
+    {
+        return self::renewalRefusal($loan, $policy, $today, $active, $waiting) === null
+            ? self::addDays($loan['due_on'], (int) $policy['renewal_days'])
+            : null;
     }
 
     /** @return array{0: string, 1: int} status, days late */

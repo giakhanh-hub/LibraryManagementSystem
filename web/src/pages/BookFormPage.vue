@@ -20,8 +20,10 @@ const fields = computed(() => [
   { name: 'publisher', label: 'Nhà xuất bản' },
   { name: 'year', label: 'Năm xuất bản', inputmode: 'numeric' },
   { name: 'shelf', label: 'Vị trí kệ', hint: 'Ví dụ A2-05.' },
-  { name: 'quantity', label: 'Số lượng', inputmode: 'numeric', required: true },
+  // later copies are added one by one on the copies screen
+  ...(id ? [] : [{ name: 'quantity', label: 'Số bản', inputmode: 'numeric', required: true, hint: 'Mỗi bản được cấp mã và mã vạch riêng.' }]),
   { name: 'cover', label: 'Ảnh bìa', type: 'file', accept: '.jpg,.jpeg,.png', hint: 'jpg hoặc png, tối đa 2MB.', current: assetUrl('cover', book.value?.cover) },
+  { name: 'keywords', label: 'Từ khóa', hint: 'Cách nhau bằng dấu phẩy, dùng cho tìm kiếm và gợi ý.' },
   { name: 'description', label: 'Mô tả', type: 'textarea' },
 ])
 const submit = (values, check) => request(url + (check ? '?check=1' : ''), { method: 'POST', body: formData(values) })

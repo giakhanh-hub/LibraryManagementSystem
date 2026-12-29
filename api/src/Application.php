@@ -6,6 +6,9 @@ namespace Library;
 use Library\Controllers\AccountController as Account;
 use Library\Controllers\BookController as Books;
 use Library\Controllers\CategoryController as Categories;
+use Library\Controllers\CopyController as Copies;
+use Library\Controllers\RecommendationController as Suggestions;
+use Library\Controllers\ReservationController as Reservations;
 use Library\Controllers\LoanController as Loans;
 use Library\Controllers\MemberController as Members;
 use Library\Controllers\ReportController as Reports;
@@ -26,6 +29,12 @@ final class Application
                 $this->file(Uploads::path($file[1], $file[2]), $file[3]);
                 return;
             }
+            // for container and uptime checks: PHP and the database answer, no session
+            if ($method === 'GET' && $path === '/health') {
+                Database::value('SELECT 1');
+                $this->json(200, ['message' => 'ok', 'data' => null]);
+                return;
+            }
             $this->cors();
             if ($method === 'OPTIONS') {
                 http_response_code(204);
@@ -42,7 +51,14 @@ final class Application
             if ($method !== 'GET' && !hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
                 throw new HttpError(403, 'Phiên làm việc đã đổi. Hãy tải lại trang.');
             }
+            if ($method !== 'GET' && Demo::on() && !Demo::allows($method, substr($path, 5))) {
+                throw new HttpError(403, 'Bản demo không cho phép thao tác này.');
+            }
             [$status, $data, $message] = $this->routes()->dispatch($method, substr($path, 5), new Request()) + [2 => ''];
+            if (isset($data['download'])) {
+                $this->download(...$data['download']);
+                return;
+            }
             $this->json($status, ['message' => $message, 'data' => $data]);
         } catch (HttpError $error) {
             $this->json($error->status, ['message' => $error->getMessage(), 'errors' => (object) $error->errors]);
@@ -71,6 +87,14 @@ final class Application
         readfile($path);
     }
 
+    private function download(string $name, string $type, string $content): void
+    {
+        header("Content-Type: $type");
+        header("Content-Disposition: attachment; filename=\"$name\"");
+        header('Cache-Control: no-store');
+        echo $content;
+    }
+
     private function cors(): void
     {
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
@@ -91,9 +115,18 @@ final class Application
     private function routes(): Router
     {
         $router = new Router();
+        foreach (self::table() as $route) {
+            $router->add(...$route);
+        }
+        return $router;
+    }
+
+    /** Every API route with the role it needs; the tests walk this list. */
+    public static function table(): array
+    {
         $staff = 'admin';
         $member = 'user';
-        foreach ([
+        return [
             ['GET', 'session', null, [Account::class, 'current']],
             ['POST', 'session', null, [Account::class, 'signIn']],
             ['DELETE', 'session', null, [Account::class, 'signOut']],
@@ -105,6 +138,30 @@ final class Application
             ['POST', 'profile/password', $member, [Account::class, 'changePassword']],
 
             ['GET', 'dashboard', $staff, [Reports::class, 'dashboard']],
+            ['GET', 'reports', $staff, [Reports::class, 'export']],
+            ['GET', 'audit', $staff, [Reports::class, 'audit']],
+            ['GET', 'library', null, [Reports::class, 'rules']],
+            ['GET', 'settings', $staff, [Reports::class, 'settings']],
+            ['POST', 'settings', $staff, [Reports::class, 'saveSettings']],
+
+            ['GET', 'scan', $staff, [Copies::class, 'scan']],
+            ['GET', 'copies', $staff, [Copies::class, 'index']],
+            ['GET', 'copies/{id}', $staff, [Copies::class, 'show']],
+            ['POST', 'copies/{id}', $staff, [Copies::class, 'update']],
+            ['POST', 'copies/{id}/status', $staff, [Copies::class, 'move']],
+            ['POST', 'books/{id}/copies', $staff, [Copies::class, 'create']],
+
+            ['GET', 'reservations', $staff, [Reservations::class, 'index']],
+            ['DELETE', 'reservations/{id}', $staff, [Reservations::class, 'cancel']],
+            ['POST', 'reservations', $member, [Reservations::class, 'reserve']],
+            ['GET', 'my-reservations', $member, [Reservations::class, 'mine']],
+            ['DELETE', 'my-reservations/{id}', $member, [Reservations::class, 'cancelMine']],
+            ['GET', 'notifications', $member, [Reservations::class, 'notifications']],
+            ['GET', 'notifications/unread', $member, [Reservations::class, 'unreadCount']],
+            ['POST', 'notifications/read-all', $member, [Reservations::class, 'readAll']],
+            ['POST', 'notifications/{id}/read', $member, [Reservations::class, 'read']],
+            ['GET', 'recommendations', $member, [Suggestions::class, 'mine']],
+            ['GET', 'catalogue/{id}/similar', null, [Suggestions::class, 'similar']],
             ['GET', 'history', $staff, [Reports::class, 'history']],
 
             ['GET', 'categories', $staff, [Categories::class, 'index']],
@@ -132,16 +189,13 @@ final class Application
 
             ['GET', 'lending/members', $staff, [Loans::class, 'findMembers']],
             ['GET', 'lending/members/{id}', $staff, [Loans::class, 'member']],
-            ['GET', 'lending/books', $staff, [Loans::class, 'findBooks']],
+            ['GET', 'returns/lookup', $staff, [Loans::class, 'lookupReturn']],
             ['GET', 'loans', $staff, [Loans::class, 'ledger']],
             ['POST', 'loans', $staff, [Loans::class, 'lend']],
             ['POST', 'loans/{id}/return', $staff, [Loans::class, 'receive']],
             ['POST', 'loans/{id}/renew', $staff, [Loans::class, 'renew']],
             ['GET', 'my-loans', $member, [Loans::class, 'mine']],
             ['POST', 'my-loans/{id}/renew', $member, [Loans::class, 'renewMine']],
-        ] as $route) {
-            $router->add(...$route);
-        }
-        return $router;
+        ];
     }
 }

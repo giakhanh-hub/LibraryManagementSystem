@@ -77,18 +77,3 @@ CREATE TABLE loans (
     FOREIGN KEY (lent_by) REFERENCES staff (id),
     FOREIGN KEY (received_by) REFERENCES staff (id)
 ) ENGINE=InnoDB;
-
-CREATE TABLE throttle (
-    id     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    bucket CHAR(64) NOT NULL,
-    at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY throttle_by_bucket (bucket, at)
-) ENGINE=InnoDB;
-
--- a mailed link to choose a new password; only the hash of its token is kept
-CREATE TABLE password_resets (
-    member_id    INT UNSIGNED NOT NULL PRIMARY KEY,
-    token_digest CHAR(64)     NOT NULL UNIQUE,
-    expires_at   DATETIME     NOT NULL,
-    FOREIGN KEY (member_id) REFERENCES members (id) ON DELETE CASCADE
-) ENGINE=InnoDB;

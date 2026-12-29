@@ -1,145 +1,116 @@
 # LibraryManagementSystem
 
-A library management web app for a small school library: the librarian runs the catalogue, the reader accounts and the lending desk; readers search the catalogue and follow their own loans. The interface is in Vietnamese.
+A web app for a small school library. Every physical copy is tracked, the lending desk works from barcodes, readers can queue for books that are out, and the librarian sees what needs attention. The interface is in Vietnamese.
 
-## Features
+![Lending desk](docs/screenshots/lend.png)
 
-**Librarian**
+## What it does
 
-- Dashboard with today's figures and the longest overdue loans
-- Categories and books: search, filters, paging, create and edit with a confirmation step, cover images, delete protection
-- Members: create, edit, lock and unlock, delete, mail a password reset link on request; only the librarian sets the account type
-- Lending with stock checks and overdue blocking: students may hold 5 books for 14 days, teachers 10 for 30, and each loan can be renewed once for 7 days
-- Loan ledger with returns, renewals and overdue filters
-- Borrowing history by book or by member
+**At the desk**
 
-**Reader**
+- Scan a reader card, scan the books, confirm once, print the slip
+- Scan returned books one after another; record wear, damage or loss; get told when to set a copy aside for the next reader
+- Look up a card, a copy or a title from the top bar
+- Use a keyboard-style scanner, the camera, or type the code
 
-- Registration with email activation (new accounts are student accounts)
-- Password reset: ask for it, then follow the single-use link the librarian sends
-- Profile, avatar and password change
-- Public catalogue search (no sign-in needed)
-- Current loans, self-service renewal and return history
+**Collection**
 
-**Behind the scenes**
+- Only the librarian decides whether an account is a teacher or a student; anyone registering gets a student account
+- Copies with barcode, shelf, condition, maintenance, loss, withdrawal and history
+- Barcode labels and reader cards on A4 label sheets or a label roll
+- Search by title, author, ISBN, keyword, shelf or copy code, with or without Vietnamese accents
 
-- Role-based sessions that expire and end when the password changes, CSRF protection, rate limits on sign-in and password forms, prepared statements, validated uploads
-- Transactions and row locks so the last copy cannot be lent twice
-- A command-line job that removes accounts never activated
+**Readers**
+
+- Public catalogue with availability, expected return date and similar books
+- Reservations with a queue, a 48-hour pickup window and in-app notices
+- Password reset through a single-use link that the librarian sends on request
+- Current loans, renewal, history and [suggestions](docs/recommendations.md) based on past reading
+
+**Oversight**
+
+- Dashboard over any date range, CSV and XLSX reports, an activity log
+- Lending rules editable in the app (defaults: students 5 books for 14 days, teachers 10 for 30, one renewal of 7 days)
+
+One copy cannot be lent twice: the desk locks what it changes and the database enforces it. Changing a password signs the account out elsewhere.
 
 ## Screenshots
 
-| Dashboard | Loan ledger |
+| Dashboard | Return with a reader waiting |
 | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Loan ledger](docs/screenshots/ledger.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Return](docs/screenshots/return.png) |
 
-| Books | Reader on a phone |
+| Book details | Reader home |
 | --- | --- |
-| ![Books](docs/screenshots/books.png) | <img src="docs/screenshots/reader-mobile.png" alt="Reader's loans on a phone" width="260"> |
+| ![Book details](docs/screenshots/catalog.png) | ![Reader home](docs/screenshots/reader-home.png) |
 
-## Tech stack
+<img src="docs/screenshots/reader-mobile.png" alt="Reader's loans on a phone" width="260">
 
-- Vue 3, Vue Router, Vite
-- PHP JSON API with a single front controller and PDO, no framework and no Composer packages
-- MariaDB
-- Node test runner and Playwright
+## Run it
 
-Tested with PHP 8.0 and 8.6, Node.js 24 and 26, and MariaDB 10.4.
-
-## Project layout
-
-| Path | Contents |
-| --- | --- |
-| `api/public` | the only directory a web server should expose |
-| `api/src` | routing, sessions, controllers and the lending rules |
-| `api/storage` | uploaded images and logs |
-| `db` | schema, installer and demo data |
-| `web` | the Vue client |
-| `tests` | lending rule, HTTP and browser tests |
-
-## Getting started
-
-You need PHP 8.0 or later (with `pdo_mysql`, `mbstring`, `fileinfo` and `openssl`), Node.js 20 or later and a running MariaDB server.
-
-1. Copy `api/.env.example` to `api/.env`. Set the database connection and a `DEMO_PASSWORD` of at least 8 characters.
-
-2. Create the database with demo data:
-
-   ```sh
-   php db/install.php
-   ```
-
-   Add `--fresh` to drop and rebuild it, or `--no-seed` for an empty library.
-
-3. Start the API:
-
-   ```sh
-   php -S 127.0.0.1:8000 -t api/public api/public/index.php
-   ```
-
-4. Start the web client in a second terminal and open <http://localhost:5173>:
-
-   ```sh
-   npm ci --prefix web
-   npm run dev --prefix web
-   ```
-
-Demo accounts use your `DEMO_PASSWORD`:
-
-| Role | Sign-in |
-| --- | --- |
-| Librarian | `admin001` |
-| Reader | `minh.anh@example.com` |
-
-With `MAIL_TRANSPORT=file`, activation and reset emails are written to `MAIL_DIR` (by default `api/storage/logs/mail`) instead of being sent. Use `smtp` and the `MAIL_*` settings to deliver them.
-
-A reset link opens `APP_URL`, works once and expires after an hour. Only a hash of its token is stored. Over HTTPS set `COOKIE_SECURE=1`; sessions end after two hours without use and after twelve hours in any case.
-
-A database created before reset links existed lacks the `throttle` and `password_resets` tables: rebuild it with `php db/install.php --fresh`, or run their `CREATE TABLE` statements from `db/schema.sql`.
-
-The demo people, books, authors and publishers are fictional. The covers are drawings generated by `db/demo/make-covers.mjs`.
-
-## Hourly account cleanup
-
-Accounts still not activated a day after registration are removed by a command-line job, which also clears old sign-in attempts and expired reset links. Run it once by hand to check that it can reach the database:
+With Docker:
 
 ```sh
-php api/bin/delete-pending-accounts.php
+cp .env.example .env    # set DB_PASSWORD; for demo data also SEED_DEMO=1 and DEMO_PASSWORD
+docker compose up -d --build --wait
 ```
 
-It prints `deleted N accounts`, appends the result to `api/storage/logs/delete-pending-accounts.log` and exits with code 1 on failure. It can be started from any directory. The account that runs it needs write access to `api/storage`.
+Open <http://localhost:8080>.
 
-Then schedule it every hour. On Linux, add this line with `crontab -e`, using your own paths:
+Without Docker you need PHP 8.0 or later (`pdo_mysql`, `mbstring`, `fileinfo`, `openssl`), Node.js 20 or later and MariaDB.
 
-```cron
-0 * * * * /usr/bin/php /var/www/LibraryManagementSystem/api/bin/delete-pending-accounts.php
+```sh
+cp api/.env.example api/.env    # set the database connection and DEMO_PASSWORD
+php db/install.php
+php -S 127.0.0.1:8000 -t api/public api/public/index.php
 ```
 
-On Windows, run this once in a Command Prompt, using your own paths:
+In a second terminal, then open <http://localhost:5173>:
 
-```bat
-schtasks /Create /TN "Library account cleanup" /SC HOURLY /TR "C:\xampp\php\php.exe C:\LibraryManagementSystem\api\bin\delete-pending-accounts.php"
+```sh
+npm ci --prefix web
+npm run dev --prefix web
 ```
+
+Demo accounts are `admin001` (librarian) and `minh.anh@example.com` (reader), both with your `DEMO_PASSWORD`. The demo library has about a hundred books and a year of loans. All its people, books, publishers and ISBN-like numbers are invented.
+
+## Built with
+
+Vue 3, Vue Router and Vite; a PHP JSON API using PDO, with no framework or Composer packages; MariaDB; Node's test runner and Playwright.
+
+## Documentation
+
+- [Installing and running](docs/operations.md): Docker, settings, upgrades, scheduled jobs, scanning
+- [Architecture](docs/architecture.md) and [database](docs/database.md)
+- [Book suggestions](docs/recommendations.md): how they work and how they were measured
+- [Performance](docs/performance.md): load test with 5,000 titles
+- [Public demo](docs/demo.md): demo mode and hosting options
+- [Dashboard figures](docs/metrics.md)
 
 ## Tests
 
-The tests create and reset their own databases (`library_management_system_test` and `library_management_system_rules_test`), using the connection in `api/.env`.
+The tests create their own databases (names starting with `library_`) using the connection in `api/.env`.
 
 ```sh
 npm ci --prefix web
 npm exec --prefix web -- playwright install chromium
 php tests/rules.php
 node --test tests/api.test.mjs
+node --test tests/library.test.mjs
+node --test tests/security.test.mjs
 node --test tests/account-security.test.mjs
+node --test tests/upgrade.test.mjs
 node --test tests/e2e.test.mjs
 ```
 
 One password reset test reads InnoDB's lock tables, so a database user other than root also needs the `PROCESS` privilege.
 
-Set `PHP_BIN` if `php` is not on your `PATH`.
+Set `PHP_BIN` if `php` is not on your `PATH`, and `MYSQL` and `MYSQLDUMP` for the upgrade test if those programs are not.
 
 ## Credits and licence
 
 The idea comes from a library system first built as a team project with [DangTAnh](https://github.com/DangTAnh), [anhzxje](https://github.com/anhzxje) and others. This repository is a separate implementation with its own database design, server code and tests, and includes none of that project's source code or history.
 
-No licence has been chosen yet, so the code is not offered for reuse.
+Fonts and libraries shipped to the browser are listed with their licences in [third-party notices](web/public/third-party-notices.txt).
+
+No licence has been chosen for the project itself, so the code is not offered for reuse.

@@ -26,6 +26,7 @@ final class Router
                 continue;
             }
             $user = $role === null ? null : Session::require(...explode('|', $role));
+            Audit::actor($user ?? Session::user());
             return $handler($request, $user, ...array_map('intval', array_slice($match, 1)));
         }
         throw $known ? new HttpError(405, 'Phương thức không được hỗ trợ.') : new HttpError(404, 'Không tìm thấy nội dung.');

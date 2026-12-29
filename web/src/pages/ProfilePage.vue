@@ -55,7 +55,7 @@ async function saveInfo() {
 
 async function savePassword() {
   const { current_password, password, password_confirm } = secret
-  const done = await send(secret, () => request('/api/profile/password', { method: 'POST', body: { current_password, password, password_confirm } }), 'Đã đổi mật khẩu.')
+  const done = await send(secret, () => request('/api/profile/password', { method: 'POST', body: { current_password, password, password_confirm } }), 'Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.')
   if (done !== undefined) Object.assign(secret, { current_password: '', password: '', password_confirm: '' })
 }
 const PASSWORD_FIELDS = [['current_password', 'Mật khẩu hiện tại'], ['password', 'Mật khẩu mới'], ['password_confirm', 'Nhập lại mật khẩu mới']]

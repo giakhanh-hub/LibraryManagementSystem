@@ -1,187 +1,226 @@
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { formatDate } from '../lib/format'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import ScanInput from '../components/ScanInput.vue'
+import { COPY_STATES, addDays, formatDate, formatDateTime, readerName, today } from '../lib/format'
 import { query, request } from '../services/api'
 
 const NOTE_LIMIT = 500
+// crypto.randomUUID is missing over plain HTTP on a local network, getRandomValues is not
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+const route = useRoute()
+const router = useRouter()
 
-// search box + select; ignores out-of-order responses
-function lookup(path) {
-  const state = reactive({ q: '', items: [], total: 0, loading: true, error: '', picked: '', today: '' })
-  let timer
-  let serial = 0
-  async function load() {
-    const mine = ++serial
-    state.loading = true
-    state.error = ''
-    try {
-      const data = await request(path + query({ q: state.q.trim() }))
-      if (mine !== serial) return
-      Object.assign(state, { items: data.items, total: data.total, today: data.lent_on ?? state.today })
-    } catch (failure) {
-      if (mine === serial) Object.assign(state, { items: [], total: 0, error: failure.message })
-    } finally {
-      if (mine === serial) state.loading = false
-    }
+const member = ref(null)
+const basket = ref([])
+const dueOn = ref('')
+const note = ref('')
+const slip = ref(null)
+const message = ref('')
+const errors = ref({})
+const busy = ref(false)
+const search = ref('')
+const matches = ref([])
+const scanner = ref(null)
+let sent = { content: '', id: '' }
+let serial = 0
+let timer
+
+const latestDue = computed(() => (member.value?.loan_days ? addDays(today(), member.value.loan_days) : ''))
+const left = computed(() => (member.value ? member.value.max_books - member.value.open_count - basket.value.length : 0))
+const warning = computed(() => {
+  const m = member.value
+  if (!m) return ''
+  if (m.state !== 'active') return 'Tài khoản đang không hoạt động.'
+  if (m.overdue_count) return `Còn ${m.overdue_count} cuốn quá hạn, cần trả trước.`
+  if (m.open_count >= m.max_books) return `Đã giữ đủ ${m.max_books} cuốn.`
+  return ''
+})
+
+watch(search, value => {
+  clearTimeout(timer)
+  const mine = ++serial
+  if (!value.trim()) {
+    matches.value = []
+    return
   }
-  watch(() => state.q, () => {
-    clearTimeout(timer)
-    timer = setTimeout(load, 250)
-  })
-  onBeforeUnmount(() => clearTimeout(timer))
-  load()
-  return state
+  timer = setTimeout(async () => {
+    try {
+      const data = await request(`/api/lending/members${query({ q: value.trim() })}`)
+      if (mine === serial) matches.value = data.items
+    } catch (failure) {
+      if (mine === serial) message.value = failure.message
+    }
+  }, 250)
+})
+
+function choose(value) {
+  member.value = value
+  dueOn.value = latestDue.value
+  search.value = ''
+  matches.value = []
+  errors.value = {}
+  message.value = ''
+  scanner.value?.focus()
+}
+function add(copy) {
+  if (basket.value.some(item => item.id === copy.id)) {
+    message.value = `Bản ${copy.copy_code} đã có trong danh sách.`
+  } else if (!['available', 'on_hold'].includes(copy.state)) {
+    message.value = `Bản ${copy.copy_code} không cho mượn được: ${COPY_STATES[copy.state][0].toLowerCase()}.`
+  } else {
+    basket.value.push(copy)
+    errors.value = {}
+    message.value = ''
+  }
+}
+async function scan(code) {
+  message.value = ''
+  try {
+    const found = await request(`/api/scan${query({ code, expect: member.value ? '' : 'member' })}`)
+    if (found.kind === 'member') {
+      if (basket.value.length && member.value?.id !== found.member.id) basket.value = []
+      choose(found.member)
+    } else if (found.kind === 'copy') add(found.copy)
+    else message.value = 'Đây là mã ISBN của đầu sách. Hãy quét mã dán trên từng cuốn.'
+  } catch (failure) {
+    message.value = failure.message
+  }
 }
 
-const members = lookup('/api/lending/members')
-const books = lookup('/api/lending/books')
-const form = reactive({ due_on: '', note: '' })
-const member = ref(null)
-const book = ref(null)
-const step = ref('input')
-const review = ref(null)
-const errors = ref({})
-const message = ref('')
-const busy = ref(false)
-
-const addDays = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10)
-const latestDue = computed(() => (member.value?.loan_days && members.today ? addDays(members.today, member.value.loan_days) : ''))
-const describe = m => `${m.type_label} · đang giữ ${m.open_count}/${m.max_books ?? '—'} cuốn · `
-  + (m.overdue_count ? `${m.overdue_count} cuốn quá hạn` : 'không quá hạn')
-
-// keep the selection even if a new search drops it
-watch(() => members.picked, value => {
-  member.value = members.items.find(item => String(item.id) === value) ?? null
-  form.due_on = latestDue.value
-})
-watch(() => books.picked, value => { book.value = books.items.find(item => String(item.id) === value) ?? null })
-const withChosen = (list, chosen) => (chosen && !list.some(item => item.id === chosen.id) ? [chosen, ...list] : list)
-const memberChoices = computed(() => withChosen(members.items, member.value))
-const bookChoices = computed(() => withChosen(books.items, book.value))
-
-const payload = () => ({ member_id: members.picked, book_id: books.picked, due_on: form.due_on, note: form.note })
-
-async function send(dryRun) {
+async function save() {
   if (busy.value) return
   busy.value = true
   errors.value = {}
   message.value = ''
   try {
-    review.value = await request(`/api/loans${dryRun ? '?check=1' : ''}`, { method: 'POST', body: payload() })
-    step.value = dryRun ? 'confirm' : 'done'
+    const body = { member_id: member.value.id, copy_ids: basket.value.map(c => c.id), due_on: dueOn.value, note: note.value }
+    // an identical resend keeps its id, so a lost answer never lends twice;
+    // a changed slip needs a new one, or the server answers with the old slip
+    const content = JSON.stringify(body)
+    if (content !== sent.content) sent = { content, id: newId() }
+    slip.value = await request('/api/loans', { method: 'POST', body: { ...body, request_id: sent.id } })
   } catch (failure) {
     errors.value = failure.errors ?? {}
     message.value = failure.message
-    step.value = 'input'
   } finally {
     busy.value = false
   }
 }
-
 function restart() {
-  Object.assign(form, { due_on: '', note: '' })
   member.value = null
-  book.value = null
-  members.picked = ''
-  books.picked = ''
-  members.q = ''
-  books.q = ''
-  step.value = 'input'
+  basket.value = []
+  dueOn.value = ''
+  note.value = ''
+  slip.value = null
+  errors.value = {}
+  message.value = ''
+  sent = { content: '', id: '' }
 }
+const print = () => window.print()
 
-const rows = computed(() => review.value && [
-  ['Bạn đọc', `${review.value.member_code ?? 'Chưa cấp mã'} – ${review.value.reader_name} (${review.value.type_label})`],
-  ['Đang giữ', `${review.value.open_count} / ${review.value.max_books} cuốn`],
-  ['Sách', `${review.value.book_name} – ${review.value.author}`],
-  ['ISBN', review.value.isbn || '—'],
-  ['Vị trí kệ', review.value.shelf || '—'],
-  ['Còn trong kho', `${review.value.available} / ${review.value.quantity} cuốn`],
-  ['Ngày mượn', formatDate(review.value.lent_on)],
-  ['Hạn trả', formatDate(review.value.due_on)],
-  ['Ghi chú', review.value.note || '—'],
-])
-const STEPS = [['input', 'Nhập thông tin'], ['confirm', 'Xác nhận'], ['done', 'Hoàn tất']]
+// a card read in the top bar arrives as ?reader=
+watch(() => route.query.reader, code => {
+  if (!code) return
+  router.replace({ query: {} })
+  if (slip.value) restart()
+  scan(String(code))
+}, { immediate: true })
 </script>
 
 <template>
-  <section class="page-form">
+  <section>
     <h1>Mượn sách</h1>
-    <ol class="steps" aria-label="Các bước">
-      <li v-for="([key, label], index) in STEPS" :key="key" :aria-current="step === key ? 'step' : undefined">{{ index + 1 }}. {{ label }}</li>
-    </ol>
-    <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
 
-    <form v-if="step === 'input'" class="form" novalidate @submit.prevent="send(true)">
-      <div class="field">
-        <label class="label" for="member">Bạn đọc <span class="required" aria-hidden="true">*</span></label>
-        <div>
-          <input v-model="members.q" class="input" maxlength="100" aria-label="Tìm bạn đọc" placeholder="Gõ mã, tên hoặc email" />
-          <select id="member" v-model="members.picked" class="input" :aria-invalid="!!errors.member_id">
-            <option value="">-- Chọn --</option>
-            <option v-for="item in memberChoices" :key="item.id" :value="String(item.id)">{{ item.member_code ?? 'Chưa cấp mã' }} – {{ item.name }}</option>
-          </select>
-          <p v-if="errors.member_id" class="field-error">{{ errors.member_id }}</p>
-          <p v-if="members.error" class="field-error">{{ members.error }}</p>
-          <p v-else-if="member" class="hint">{{ describe(member) }}</p>
-          <p v-else-if="!members.loading && !members.total" class="hint">Không có bạn đọc nào khớp.</p>
-          <p v-else-if="members.total > members.items.length" class="hint">Có {{ members.total }} người khớp, hãy gõ thêm để thu hẹp.</p>
-        </div>
-      </div>
-      <div class="field">
-        <label class="label" for="book">Sách <span class="required" aria-hidden="true">*</span></label>
-        <div>
-          <input v-model="books.q" class="input" maxlength="100" aria-label="Tìm sách" placeholder="Gõ tên, ISBN hoặc tác giả" />
-          <select id="book" v-model="books.picked" class="input" :aria-invalid="!!errors.book_id">
-            <option value="">-- Chọn --</option>
-            <option v-for="item in bookChoices" :key="item.id" :value="String(item.id)">{{ item.name }} – còn {{ item.available }}</option>
-          </select>
-          <p v-if="errors.book_id" class="field-error">{{ errors.book_id }}</p>
-          <p v-if="books.error" class="field-error">{{ books.error }}</p>
-          <p v-else-if="book" class="hint">{{ book.author }} · kệ {{ book.shelf || '—' }}</p>
-          <p v-else-if="!books.loading && !books.total" class="hint">Không có sách còn trong kho nào khớp.</p>
-          <p v-else-if="books.total > books.items.length" class="hint">Có {{ books.total }} sách khớp, hãy gõ thêm để thu hẹp.</p>
-        </div>
-      </div>
-      <div class="field">
-        <span class="label">Ngày mượn</span>
-        <div>{{ formatDate(members.today) }}</div>
-      </div>
-      <div class="field">
-        <label class="label" for="due">Hạn trả <span class="required" aria-hidden="true">*</span></label>
-        <div>
-          <input id="due" v-model="form.due_on" type="date" class="input" :max="latestDue || undefined" :aria-invalid="!!errors.due_on" />
-          <p v-if="errors.due_on" class="field-error">{{ errors.due_on }}</p>
-          <p v-else class="hint">{{ latestDue ? `Muộn nhất ${formatDate(latestDue)}.` : 'Chọn bạn đọc để có hạn trả gợi ý.' }}</p>
-        </div>
-      </div>
-      <div class="field">
-        <label class="label" for="note">Ghi chú</label>
-        <div>
-          <textarea id="note" v-model="form.note" class="input" rows="3" :maxlength="NOTE_LIMIT" :aria-invalid="!!errors.note"></textarea>
-          <p v-if="errors.note" class="field-error">{{ errors.note }}</p>
-          <p v-else class="hint">{{ form.note.length }} / {{ NOTE_LIMIT }} ký tự</p>
-        </div>
+    <template v-if="slip">
+      <p class="alert alert-success no-print" role="status">Đã cho {{ slip.reader_name }} mượn {{ slip.items.length }} cuốn.</p>
+      <div class="panel slip">
+        <h2>Phiếu mượn</h2>
+        <p>{{ readerName(slip) }} ({{ slip.type_label }})<br />Ngày mượn {{ formatDate(slip.lent_on) }} · Hạn trả <strong>{{ formatDate(slip.due_on) }}</strong></p>
+        <table class="table">
+          <thead><tr><th>Số phiếu</th><th>Sách</th><th>Mã bản</th></tr></thead>
+          <tbody>
+            <tr v-for="item in slip.items" :key="item.loan_id">
+              <td data-label="Số phiếu">{{ item.loan_id }}</td>
+              <td data-label="Sách">{{ item.book_name }}<small class="sub">{{ item.author }}</small></td>
+              <td data-label="Mã bản"><span class="spine">{{ item.copy_code }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-if="slip.note" class="pre">Ghi chú: {{ slip.note }}</p>
       </div>
       <div class="actions">
-        <button type="submit" class="btn btn-primary" :disabled="busy">{{ busy ? 'Đang kiểm tra…' : 'Xác nhận' }}</button>
-      </div>
-    </form>
-
-    <template v-else>
-      <p v-if="step === 'done'" class="alert alert-success" role="status">Đã lập phiếu mượn số {{ review.id }}.</p>
-      <dl class="summary">
-        <template v-for="[label, value] in rows" :key="label">
-          <dt>{{ label }}</dt><dd class="pre">{{ value }}</dd>
-        </template>
-      </dl>
-      <div v-if="step === 'confirm'" class="actions">
-        <button type="button" class="btn" :disabled="busy" @click="step = 'input'">Sửa lại</button>
-        <button type="button" class="btn btn-primary" :disabled="busy" @click="send(false)">{{ busy ? 'Đang lưu…' : 'Lưu phiếu mượn' }}</button>
-      </div>
-      <div v-else class="actions">
-        <button type="button" class="btn" @click="restart">Lập phiếu khác</button>
-        <RouterLink class="btn btn-primary" to="/so-muon-tra">Xem sổ mượn – trả</RouterLink>
+        <button type="button" class="btn" @click="print">In phiếu</button>
+        <RouterLink class="btn" to="/so-muon-tra">Sổ mượn – trả</RouterLink>
+        <button type="button" class="btn btn-primary" autofocus @click="restart">Lượt mượn mới</button>
       </div>
     </template>
+
+    <div v-else class="desk">
+      <div>
+        <ScanInput ref="scanner" :label="member ? 'Quét mã sách' : 'Quét thẻ bạn đọc'" :placeholder="member ? 'Mã vạch hoặc mã bản sao' : 'Mã thẻ hoặc mã bạn đọc'" :handler="scan" />
+        <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
+
+        <div v-if="!member" class="scan">
+          <label class="scan-label" for="member-search">Hoặc tìm theo tên, email</label>
+          <input id="member-search" v-model="search" class="input" maxlength="100" autocomplete="off" />
+          <ul v-if="matches.length" class="plain">
+            <li v-for="item in matches" :key="item.id">
+              <button type="button" class="link" @click="choose(item)">{{ item.member_code ?? item.card }} – {{ item.name }}</button>
+              <span class="muted"> · {{ item.type_label }}, đang giữ {{ item.open_count }}/{{ item.max_books }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <template v-if="basket.length">
+          <h2>Sách đang chọn ({{ basket.length }})</h2>
+          <table class="table">
+            <thead><tr><th>Sách</th><th>Mã bản</th><th>Kệ</th><th>Thao tác</th></tr></thead>
+            <tbody>
+              <tr v-for="(copy, index) in basket" :key="copy.id">
+                <td data-label="Sách">{{ copy.book_name }}<small class="sub">{{ copy.author }}</small></td>
+                <td data-label="Mã bản"><span class="spine">{{ copy.copy_code }}</span></td>
+                <td data-label="Kệ">{{ copy.shelf || '—' }}</td>
+                <td class="row-actions"><button type="button" class="btn btn-sm" :aria-label="`Bỏ ${copy.copy_code}`" @click="basket.splice(index, 1)">Bỏ</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+        <p v-if="errors.copy_ids" class="field-error" role="alert">{{ errors.copy_ids }}</p>
+      </div>
+
+      <aside class="panel">
+        <template v-if="member">
+          <h2>{{ member.name }}</h2>
+          <p class="muted">{{ member.member_code ?? 'Chưa cấp mã' }} · {{ member.type_label }}</p>
+          <p>Đang giữ {{ member.open_count }}/{{ member.max_books }} cuốn<template v-if="!warning">, còn chọn được {{ Math.max(left, 0) }}</template></p>
+          <p v-if="warning" class="alert alert-error">{{ warning }}</p>
+          <p v-if="errors.member_id" class="field-error" role="alert">{{ errors.member_id }}</p>
+          <template v-if="member.holds.length">
+            <p><strong>Sách đang giữ chờ nhận</strong></p>
+            <ul class="plain">
+              <li v-for="hold in member.holds" :key="hold.barcode">{{ hold.book_name }} <span class="spine">{{ hold.barcode }}</span>
+                <small class="sub">đến {{ formatDateTime(hold.expires_at) }}</small></li>
+            </ul>
+          </template>
+          <button type="button" class="link" @click="restart">Đổi bạn đọc</button>
+          <div class="group">
+            <label for="due">Hạn trả</label>
+            <input id="due" v-model="dueOn" type="date" class="input" :min="addDays(today(), 1)" :max="latestDue" :aria-invalid="!!errors.due_on" />
+            <p v-if="errors.due_on" class="field-error">{{ errors.due_on }}</p>
+            <p v-else class="hint">Muộn nhất {{ formatDate(latestDue) }}</p>
+          </div>
+          <div class="group">
+            <label for="note">Ghi chú</label>
+            <textarea id="note" v-model="note" class="input" rows="2" :maxlength="NOTE_LIMIT"></textarea>
+            <p v-if="errors.note" class="field-error">{{ errors.note }}</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" :disabled="busy || !basket.length || !!warning" @click="save">
+            {{ busy ? 'Đang lưu…' : `Cho mượn ${basket.length || ''} cuốn` }}
+          </button>
+        </template>
+        <p v-else class="muted">Quét thẻ hoặc tìm bạn đọc để bắt đầu.</p>
+      </aside>
+    </div>
   </section>
 </template>

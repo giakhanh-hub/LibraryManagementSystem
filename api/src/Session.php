@@ -91,6 +91,6 @@ final class Session
 
     public static function snapshot(): array
     {
-        return ['user' => self::user(), 'csrf' => $_SESSION['csrf']];
+        return ['user' => self::user(), 'csrf' => $_SESSION['csrf']] + (Demo::on() ? ['demo' => Demo::notice()] : []);
     }
 }

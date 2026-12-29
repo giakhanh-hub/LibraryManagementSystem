@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Library\Controllers;
 
+use Library\Audit;
 use Library\Database;
 use Library\HttpError;
 use Library\Page;
@@ -62,9 +63,12 @@ final class CategoryController
         }
         try {
             if ($id === null) {
-                return [201, self::find(Database::insert('categories', $row)), 'Đã thêm thể loại.'];
+                $created = Database::insert('categories', $row);
+                Audit::record('category.create', 'category', $created, $row);
+                return [201, self::find($created), 'Đã thêm thể loại.'];
             }
             Database::update('categories', $id, $row);
+            Audit::record('category.update', 'category', $id, $row);
         } catch (PDOException $error) {
             throw $error->getCode() === '23000' ? new HttpError(409, 'Mã hoặc tên vừa được người khác dùng.') : $error;
         }
@@ -80,6 +84,7 @@ final class CategoryController
             // FK: category still has books
             throw $error->getCode() === '23000' ? new HttpError(409, 'Còn sách thuộc thể loại này nên chưa xóa được.') : $error;
         }
+        Audit::record('category.delete', 'category', $id);
         return [200, null, 'Đã xóa thể loại.'];
     }
 }

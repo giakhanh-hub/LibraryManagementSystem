@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace Library\Controllers;
 
+use Library\Audit;
 use Library\Database;
 use Library\HttpError;
+use Library\Inventory;
 use Library\Page;
 use Library\Request;
 use Library\Text;
@@ -14,19 +16,31 @@ use Throwable;
 
 final class BookController
 {
-    private const OUT = '(SELECT COUNT(*) FROM loans l WHERE l.book_id = b.id AND l.returned_on IS NULL)';
+    public const FROM = 'FROM books b JOIN categories c ON c.id = b.category_id';
 
-    private static function select(): string
+    private const SORTS = [
+        'newest' => 'b.id DESC',
+        'title' => 'b.title, b.id',
+        'author' => 'b.authors, b.title, b.id',
+        'popular' => '(SELECT COUNT(*) FROM loans p WHERE p.book_id = b.id) DESC, b.title, b.id',
+    ];
+
+    public static function select(): string
     {
-        return 'b.id, b.category_id, c.title AS category_name, b.isbn, b.title AS name, b.authors AS author, b.publisher,
-            b.published_year AS year, b.shelf, b.copies AS quantity, b.cover, b.summary AS description, ' . self::OUT . ' AS borrowing';
+        return "b.id, b.category_id, c.title AS category_name, b.isbn, b.title AS name, b.authors AS author, b.publisher,
+            b.published_year AS year, b.shelf, b.cover, b.summary AS description, b.keywords,
+            (SELECT GROUP_CONCAT(DISTINCT s.shelf ORDER BY s.shelf SEPARATOR ', ') FROM book_copies s
+                WHERE s.book_id = b.id AND s.service = 'in_service') AS shelves,
+            (SELECT COUNT(*) FROM book_copies q WHERE q.book_id = b.id AND q.service <> 'withdrawn') AS quantity,
+            (SELECT COUNT(*) FROM loans l WHERE l.book_id = b.id AND l.returned_on IS NULL) AS borrowing,
+            (SELECT COUNT(*) FROM reservations w WHERE w.book_id = b.id AND w.state = 'waiting') AS waiting,
+            " . Inventory::FREE . ' AS available';
     }
-
-    private const FROM = 'FROM books b JOIN categories c ON c.id = b.category_id';
 
     public static function present(array $row): array
     {
-        return $row + ['available' => max(0, $row['quantity'] - $row['borrowing'])];
+        $row['available'] = (int) $row['available'];
+        return $row;
     }
 
     private static function find(int $id): array
@@ -35,7 +49,8 @@ final class BookController
         return $row === null ? throw new HttpError(404, 'Không tìm thấy sách.') : self::present($row);
     }
 
-    private static function listing(Request $request, array $states): array
+    /** @return array{0: string, 1: array} WHERE clause and its values */
+    public static function filter(Request $request, array $states): array
     {
         $where = ['1 = 1'];
         $values = [];
@@ -46,14 +61,22 @@ final class BookController
         }
         $keyword = $request->query('q');
         if ($keyword !== '') {
-            $where[] = '(b.title LIKE ? OR b.authors LIKE ? OR b.isbn LIKE ? OR b.publisher LIKE ?)';
-            array_push($values, ...array_fill(0, 4, Database::contains($keyword)));
+            $book = Text::matching(['b.title', 'b.authors', 'b.isbn', 'b.publisher', 'b.keywords', 'b.summary', 'b.shelf', 'c.title'], $keyword, $values);
+            $copy = Text::matching(['k.copy_code', 'k.barcode', 'k.shelf'], $keyword, $values);
+            $where[] = "($book OR EXISTS (SELECT 1 FROM book_copies k WHERE k.book_id = b.id AND $copy))";
         }
         // both or neither = no filter
         if (in_array('available', $states, true) !== in_array('out', $states, true)) {
-            $where[] = 'b.copies ' . (in_array('available', $states, true) ? '>' : '<=') . ' ' . self::OUT;
+            $where[] = Inventory::FREE . (in_array('available', $states, true) ? ' > 0' : ' = 0');
         }
-        $result = Page::of(self::select(), self::FROM . ' WHERE ' . implode(' AND ', $where), $values, 'b.id DESC', [self::class, 'present']);
+        return [implode(' AND ', $where), $values];
+    }
+
+    private static function listing(Request $request, array $states): array
+    {
+        [$where, $values] = self::filter($request, $states);
+        $sort = self::SORTS[$request->query('sort')] ?? self::SORTS['newest'];
+        $result = Page::of(self::select(), self::FROM . " WHERE $where", $values, $sort, [self::class, 'present'], null, 'b.id');
         return $result + ['categories' => Database::all('SELECT id, title AS name FROM categories ORDER BY position, title')];
     }
 
@@ -74,7 +97,18 @@ final class BookController
             'SELECT MIN(due_on) FROM loans WHERE book_id = ? AND returned_on IS NULL AND due_on >= ?',
             [$id, date('Y-m-d')],
         );
-        return [200, $book + ['expected_date' => $next ?: null]];
+        // what the public may see about copies: where they are and whether they are free
+        $copies = Database::all(
+            'SELECT c.copy_code, c.shelf, ' . Inventory::STATE . ' AS state FROM book_copies c ' . Inventory::JOINS
+            . " WHERE c.book_id = ? AND c.service = 'in_service' ORDER BY c.copy_code",
+            [$id],
+        );
+        $mine = null;
+        $member = \Library\Session::user();
+        if (($member['role'] ?? null) === 'user') {
+            $mine = Database::value("SELECT state FROM reservations WHERE member_id = ? AND book_id = ? AND state IN ('waiting', 'ready')", [$member['id'], $id]) ?: null;
+        }
+        return [200, $book + ['expected_date' => $next ?: null, 'copies' => $copies, 'my_reservation' => $mine]];
     }
 
     public static function show(Request $request, array $staff, int $id): array
@@ -92,11 +126,7 @@ final class BookController
         return self::save($request, $id);
     }
 
-    private static function tooFew(int $borrowing): string
-    {
-        return "Đang cho mượn $borrowing cuốn, không thể đặt số lượng thấp hơn.";
-    }
-
+    /** The number of copies is only asked for a new book; later copies are managed one by one. */
     private static function save(Request $request, ?int $id): array
     {
         $current = $id === null ? null : self::find($id);
@@ -109,6 +139,7 @@ final class BookController
         $shelf = $request->text('shelf');
         $copies = $request->text('quantity');
         $summary = $request->text('description');
+        $keywords = $request->text('keywords');
         [$coverError, $cover] = Uploads::inspect('cover', ['jpg', 'png']);
 
         $isbnError = null;
@@ -119,12 +150,6 @@ final class BookController
                 $isbnError = 'ISBN này đã có trong kho.';
             }
         }
-        $copiesError = null;
-        if (!ctype_digit($copies) || $copies < 1 || $copies > 999) {
-            $copiesError = 'Nhập số nguyên từ 1 đến 999.';
-        } elseif ($current !== null && $copies < $current['borrowing']) {
-            $copiesError = self::tooFew($current['borrowing']);
-        }
         HttpError::check([
             'category_id' => $category !== null && Database::one('SELECT 1 FROM categories WHERE id = ?', [$category]) !== null
                 ? null : 'Hãy chọn một thể loại.',
@@ -134,9 +159,10 @@ final class BookController
             'publisher' => Text::max($publisher, 100),
             'year' => $year === '' || (ctype_digit($year) && $year >= 1900 && $year <= date('Y')) ? null : 'Năm từ 1900 đến năm nay.',
             'shelf' => Text::max($shelf, 20),
-            'quantity' => $copiesError,
+            'quantity' => $id !== null || (ctype_digit($copies) && $copies >= 1 && $copies <= 999) ? null : 'Nhập số nguyên từ 1 đến 999.',
             'cover' => $coverError,
             'description' => Text::max($summary, 2000),
+            'keywords' => Text::max($keywords, 250),
         ]);
         $row = [
             'category_id' => $category,
@@ -146,8 +172,8 @@ final class BookController
             'publisher' => $publisher ?: null,
             'published_year' => $year === '' ? null : (int) $year,
             'shelf' => $shelf ?: null,
-            'copies' => (int) $copies,
             'summary' => $summary ?: null,
+            'keywords' => $keywords ?: null,
         ];
         if ($request->checkOnly()) {
             return [200, $row];
@@ -158,17 +184,15 @@ final class BookController
             $row['cover'] = $stored;
         }
         try {
-            $saved = Database::transaction(static function () use ($id, $row): int {
+            $saved = Database::transaction(static function () use ($id, $row, $copies): int {
                 if ($id === null) {
-                    return Database::insert('books', $row);
-                }
-                // lending locks this row too
-                Database::one('SELECT id FROM books WHERE id = ? FOR UPDATE', [$id]);
-                $borrowing = (int) Database::value('SELECT COUNT(*) FROM loans WHERE book_id = ? AND returned_on IS NULL', [$id]);
-                if ($row['copies'] < $borrowing) {
-                    throw new HttpError(422, self::tooFew($borrowing), ['quantity' => self::tooFew($borrowing)]);
+                    $new = Database::insert('books', $row);
+                    Inventory::add($new, (int) $copies, $row['shelf'], date('Y-m-d'), 'good');
+                    Audit::record('book.create', 'book', $new, ['title' => $row['title'], 'copies' => (int) $copies]);
+                    return $new;
                 }
                 Database::update('books', $id, $row);
+                Audit::record('book.update', 'book', $id, ['title' => $row['title']]);
                 return $id;
             });
         } catch (Throwable $error) {
@@ -184,15 +208,23 @@ final class BookController
         return [$id === null ? 201 : 200, self::find($saved), $id === null ? 'Đã thêm sách.' : 'Đã lưu sách.'];
     }
 
+    /** Only a title nobody ever borrowed can be removed; otherwise its copies are withdrawn. */
     public static function delete(Request $request, array $staff, int $id): array
     {
         $book = self::find($id);
-        try {
+        Database::transaction(static function () use ($id, $book): void {
+            Database::lockBook($id);
+            if (Database::value('SELECT COUNT(*) FROM loans WHERE book_id = ?', [$id]) > 0) {
+                throw new HttpError(409, 'Sách từng được cho mượn nên phải giữ lại. Bạn có thể ngừng lưu thông các bản sao.');
+            }
+            if (Database::value("SELECT COUNT(*) FROM reservations WHERE book_id = ? AND state IN ('waiting', 'ready')", [$id]) > 0) {
+                throw new HttpError(409, 'Đang có người đặt trước sách này.');
+            }
+            Database::run('DELETE FROM reservations WHERE book_id = ?', [$id]);
+            Database::run('DELETE FROM book_copies WHERE book_id = ?', [$id]);
             Database::run('DELETE FROM books WHERE id = ?', [$id]);
-        } catch (PDOException $error) {
-            // FK from loans
-            throw $error->getCode() === '23000' ? new HttpError(409, 'Sách từng được cho mượn nên phải giữ lại.') : $error;
-        }
+            Audit::record('book.delete', 'book', $id, ['title' => $book['name']]);
+        });
         Uploads::delete('cover', $book['cover']);
         return [200, null, 'Đã xóa sách.'];
     }
