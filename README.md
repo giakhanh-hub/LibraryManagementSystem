@@ -21,9 +21,3 @@ Other parts of the system, including full book and reader management, returns an
 ## Repository status
 
 This repository currently holds this overview only. The source code will be added once permission to publish it has been confirmed.
-
-## Maintainer and credits
-
-This extended version is developed and maintained independently by **Nông Gia Khánh**.
-
-It builds on source code originally developed collaboratively in a repository maintained by [DangTAnh](https://github.com/DangTAnh). Earlier contributions came from [DangTAnh](https://github.com/DangTAnh), [anhzxje](https://github.com/anhzxje) and [giakhanhcb05-cpu](https://github.com/giakhanhcb05-cpu). Rights to earlier contributions remain with their respective authors.
