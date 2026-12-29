@@ -134,6 +134,8 @@ node --test tests/account-security.test.mjs
 node --test tests/e2e.test.mjs
 ```
 
+One password reset test reads InnoDB's lock tables, so a database user other than root also needs the `PROCESS` privilege.
+
 Set `PHP_BIN` if `php` is not on your `PATH`.
 
 ## Credits and licence

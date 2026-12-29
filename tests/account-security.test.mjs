@@ -2,9 +2,10 @@
 // PHP_BIN=/path/to/php node --test tests/account-security.test.mjs
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
-import { PASSWORD, client, environment, form, install, mailServer, phpServer, root, sql } from './support.mjs'
+import { PASSWORD, PHP, client, environment, form, install, mailServer, phpServer, root, sql } from './support.mjs'
 
 const NEW_PASSWORD = 'Matkhau-moi-9'
 let mail, env, servers, base, admin
@@ -40,6 +41,21 @@ async function mailedToken(person) {
 const reset = (token, password = NEW_PASSWORD, at = base) =>
   client(at).post('/api/password-resets', { token, password, password_confirm: password })
 const stillOld = async person => (await client(base).login(person.email, PASSWORD)).status === 200
+
+/** Runs tests/send-link.php, which holds the member's lock until a request is waiting for it. */
+function sendingLink(id) {
+  const child = spawn(PHP, [join(root, 'tests/send-link.php'), String(id)], { env })
+  let output = ''
+  const closed = new Promise(done => child.on('close', done))
+  const locked = new Promise(done => {
+    child.stdout.on('data', chunk => {
+      output += chunk
+      if (output.includes('locked')) done()
+    })
+    closed.then(done)
+  })
+  return { locked, result: closed.then(() => output.trim().split('\n').at(-1)) }
+}
 
 before(async () => {
   mail = await mailServer()
@@ -93,6 +109,26 @@ describe('registration', () => {
     assert.deepEqual([statuses[59], statuses[60]], [422, 429])
     forgetAttempts()
   })
+
+  test('the form counts two checks per account and still allows 20 accounts an hour', async () => {
+    forgetAttempts()
+    const guest = client(base)
+    const submit = async number => {
+      const fields = { email: `lop.hoc${number}@example.com`, name: 'Người Thử', password: NEW_PASSWORD, password_confirm: NEW_PASSWORD }
+      const checked = await guest.post('/api/register?check=1', form(fields))
+      const created = await guest.post('/api/register', form(fields))
+      return [checked.status, created.status]
+    }
+    const counted = name => row('SELECT COUNT(*) AS n FROM throttle WHERE bucket = ?',
+      [createHash('sha256').update(`${name}|127.0.0.1`).digest('hex')]).n
+    assert.deepEqual(await submit(1), [200, 201])
+    assert.deepEqual([counted('register-check'), counted('register')], [2, 1])
+    assert.equal(row('SELECT COUNT(*) AS n FROM throttle').n, 3, 'nothing else is counted')
+    for (let number = 2; number <= 20; number++) assert.deepEqual(await submit(number), [200, 201], `account ${number}`)
+    assert.deepEqual(await submit(21), [200, 429])
+    assert.deepEqual([counted('register-check'), counted('register')], [42, 20], 'a refused attempt is not counted')
+    forgetAttempts()
+  })
 })
 
 describe('password reset links', () => {
@@ -143,6 +179,19 @@ describe('password reset links', () => {
     const token = await mailedToken(person)
     const answers = await Promise.all([reset(token, 'Nguoi-thu-nhat-1'), reset(token, 'Nguoi-thu-hai-2', servers[1].url)])
     assert.deepEqual(answers.map(answer => answer.status).sort(), [200, 422])
+  })
+
+  test('sending a new link while the old one is being used does not deadlock', { timeout: 30000 }, async () => {
+    forgetAttempts()
+    const person = reader()
+    const token = await mailedToken(person)
+    const sender = sendingLink(person.id)
+    await sender.locked
+    // queues behind the sender, which only goes on once it sees this request waiting
+    const answer = await reset(token)
+    assert.equal(await sender.result, 'sent')
+    assert.equal(answer.status, 422, answer.text)
+    assert.ok(await stillOld(person))
   })
 
   test('expired, wrong and replaced links are refused', async () => {
