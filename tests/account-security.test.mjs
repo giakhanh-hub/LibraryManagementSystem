@@ -3,7 +3,8 @@
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
-import { PASSWORD, client, environment, form, install, mailServer, phpServer, sql } from './support.mjs'
+import { join } from 'node:path'
+import { PASSWORD, client, environment, form, install, mailServer, phpServer, root, sql } from './support.mjs'
 
 const NEW_PASSWORD = 'Matkhau-moi-9'
 let mail, env, servers, base, admin
@@ -79,6 +80,18 @@ describe('account types', () => {
     assert.equal(type(), 'student')
     assert.equal((await admin.post(`/api/members/${person.id}`, form(profile(person, { type: 'teacher' })))).status, 200)
     assert.equal(type(), 'teacher')
+  })
+})
+
+describe('registration', () => {
+  test('asking which emails are taken is limited, with or without check=1', async () => {
+    forgetAttempts()
+    const guest = client(base)
+    const fields = { email: 'minh.anh@example.com', name: 'Người Thử', password: NEW_PASSWORD, password_confirm: 'khac' }
+    const statuses = []
+    for (let i = 0; i < 61; i++) statuses.push((await guest.post('/api/register', form(fields))).status)
+    assert.deepEqual([statuses[59], statuses[60]], [422, 429])
+    forgetAttempts()
   })
 })
 
@@ -170,6 +183,29 @@ describe('password reset links', () => {
     assert.equal((await reset(third)).status, 422)
   })
 
+  test('a password set by the librarian closes the request', async () => {
+    forgetAttempts()
+    const person = reader()
+    await client(base).post('/api/password-requests', { email: person.email })
+    assert.equal((await admin.post(`/api/members/${person.id}`, form(profile(person, { password: NEW_PASSWORD })))).status, 200)
+    assert.equal(row('SELECT password_requested_at FROM members WHERE id = ?', [person.id]).password_requested_at, null)
+  })
+
+  test('a mail that cannot be written is not reported as sent', async () => {
+    forgetAttempts()
+    const person = reader()
+    await client(base).post('/api/password-requests', { email: person.email })
+    // a file where the mail folder should be
+    const broken = await phpServer({ ...env, MAIL_TRANSPORT: 'file', MAIL_DIR: join(root, 'README.md') }, 8063)
+    try {
+      const librarian = await signedIn('admin001', PASSWORD, broken.url)
+      assert.equal((await librarian.post(`/api/members/${person.id}/reset-password`, {})).status, 502)
+      assert.ok(row('SELECT password_requested_at FROM members WHERE id = ?', [person.id]).password_requested_at)
+    } finally {
+      broken.stop()
+    }
+  })
+
   test('needs the CSRF token and cannot be tried without limit', async () => {
     forgetAttempts()
     const guest = client(base)
@@ -199,6 +235,8 @@ describe('passwords and sessions', () => {
     const statuses = []
     for (let i = 0; i < 11; i++) statuses.push((await client(base).login(person.email, 'sai-mat-khau1')).status)
     assert.deepEqual([statuses[9], statuses[10]], [401, 429])
+    const accented = await client(base).login(person.email.replace('tai', 'tài'), 'sai-mat-khau1')
+    assert.equal(accented.status, 429, 'an accented spelling is the same account')
     forgetAttempts()
   })
 })
