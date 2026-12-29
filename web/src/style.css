@@ -334,3 +334,10 @@ small.sub { display: block; }
   .tag { white-space: normal; }
   .table td[data-label] { min-width: 0; white-space: normal; }
 }
+
+/* public demo */
+.demo-note { margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunken); color: var(--muted); font-size: 0.875rem; }
+.demo-accounts { margin: 0 0 20px; display: grid; gap: 4px; }
+.demo-accounts div { display: flex; gap: 12px; }
+.demo-accounts dt { width: 88px; color: var(--muted); }
+.demo-accounts dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }

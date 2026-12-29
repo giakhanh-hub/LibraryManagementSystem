@@ -66,6 +66,7 @@ const reload = () => window.location.reload()
       </div>
     </nav>
     <main class="content">
+      <p v-if="session.demo" class="demo-note">Bản demo với dữ liệu giả lập, đặt lại sau mỗi {{ session.demo.reset_hours }} giờ. Một số thao tác bị khóa.</p>
       <p v-if="session.notice" class="alert alert-error" role="alert">{{ session.notice }}</p>
       <RouterView :key="route.path" />
     </main>

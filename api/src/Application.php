@@ -51,6 +51,9 @@ final class Application
             if ($method !== 'GET' && !hash_equals($_SESSION['csrf'], $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
                 throw new HttpError(403, 'Phiên làm việc đã đổi. Hãy tải lại trang.');
             }
+            if ($method !== 'GET' && Demo::on() && !Demo::allows($method, substr($path, 5))) {
+                throw new HttpError(403, 'Bản demo không cho phép thao tác này.');
+            }
             [$status, $data, $message] = $this->routes()->dispatch($method, substr($path, 5), new Request()) + [2 => ''];
             if (isset($data['download'])) {
                 $this->download(...$data['download']);

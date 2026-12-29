@@ -37,6 +37,11 @@ async function submit() {
     <h1>Đăng nhập</h1>
     <p v-if="$route.query.denied" class="alert alert-error" role="alert">Bạn không có quyền truy cập chức năng đó. Hãy đăng nhập bằng tài khoản phù hợp.</p>
     <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
+    <dl v-if="session.demo" class="demo-accounts">
+      <div><dt>Thủ thư</dt><dd>{{ session.demo.librarian }}</dd></div>
+      <div><dt>Bạn đọc</dt><dd>{{ session.demo.reader }}</dd></div>
+      <div><dt>Mật khẩu</dt><dd>{{ session.demo.password }}</dd></div>
+    </dl>
     <form class="form stacked login" novalidate @submit.prevent="submit">
       <div class="field">
         <label class="label" for="login">Người dùng</label>
@@ -55,7 +60,7 @@ async function submit() {
       </div>
       <button type="submit" class="btn btn-primary btn-block" :disabled="busy">{{ busy ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
     </form>
-    <p class="links">
+    <p v-if="!session.demo" class="links">
       <RouterLink to="/quen-mat-khau">Quên mật khẩu</RouterLink>
       <RouterLink to="/dang-ky">Đăng ký tài khoản</RouterLink>
     </p>

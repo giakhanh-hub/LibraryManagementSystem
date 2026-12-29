@@ -6,6 +6,7 @@ namespace Library\Controllers;
 use Library\Audit;
 use Library\Config;
 use Library\Database;
+use Library\Demo;
 use Library\HttpError;
 use Library\Mailer;
 use Library\Request;
@@ -42,7 +43,8 @@ final class AccountController
         // dummy hash at the current cost: same response time for unknown accounts
         $dummy = sprintf('$2y$%02d$usesomesillystringforsalt$', PHP_VERSION_ID >= 80400 ? 12 : 10);
         if (!password_verify($password, $row['password_hash'] ?? $dummy) || $row === null) {
-            Audit::record('session.sign_in', null, null, ['login' => mb_substr($login, 0, 100)], 'denied');
+            // demo visitors share the log, so what they typed stays out of it
+            Audit::record('session.sign_in', null, null, Demo::on() ? [] : ['login' => mb_substr($login, 0, 100)], 'denied');
             throw new HttpError(401, 'Thông tin đăng nhập không đúng.');
         }
         // only failures count against the limit

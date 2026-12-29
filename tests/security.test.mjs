@@ -168,6 +168,40 @@ describe('sessions end with the password', () => {
   })
 })
 
+describe('public demo', () => {
+  let demo
+  before(async () => { demo = await phpServer({ ...env, DEMO_MODE: '1' }, 8054) })
+  after(() => demo?.stop())
+
+  test('only lending, returning and reading are open to visitors', async () => {
+    const person = await signedIn('admin001', PASSWORD, demo.url)
+    const open = [
+      'POST session', 'DELETE session', 'POST loans', 'POST loans/{id}/return', 'POST loans/{id}/renew', 'POST my-loans/{id}/renew',
+      'POST reservations', 'DELETE reservations/{id}', 'DELETE my-reservations/{id}', 'POST notifications/read-all', 'POST notifications/{id}/read',
+    ]
+    // signing in and out would end this session; they are covered above
+    for (const [method, pattern] of routes.filter(([method, pattern]) => method !== 'GET' && pattern !== 'session')) {
+      const path = `/api/${pattern.replace('{id}', '999999')}`
+      const response = method === 'DELETE' ? await person.delete(path) : await person.post(path, {})
+      const refused = response.text.includes('Bản demo')
+      assert.equal(refused, !open.includes(`${method} ${pattern}`), `${method} ${pattern}: ${response.status}`)
+    }
+  })
+
+  test('the session says it is a demo and failed sign-ins are not quoted', async () => {
+    const visitor = client(demo.url)
+    assert.equal((await visitor.get('/api/session')).data.demo.librarian, 'admin001')
+    assert.equal((await client(base).get('/api/session')).data.demo, undefined)
+    await visitor.login('khach.la@example.com', 'sai-mat-khau1')
+    assert.equal(value("SELECT COUNT(*) FROM audit_log WHERE details LIKE '%khach.la%'"), 0)
+  })
+
+  test('the reset tool refuses to run outside demo mode', () => {
+    assert.throws(() => execFileSync(PHP, [join(root, 'docker/reset.php'), '--now'], { env: { ...env, DEMO_MODE: '0' }, stdio: 'pipe' }),
+      error => /only runs with DEMO_MODE=1/.test(error.stderr.toString()))
+  })
+})
+
 describe('limits and input', () => {
   test('parallel password guesses cannot pass the limit', async () => {
     const person = reader()

@@ -22,6 +22,6 @@ COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 WORKDIR /srv/app
 COPY api/ api/
 COPY db/ db/
-COPY docker/setup.php docker/scheduler.php docker/
+COPY docker/setup.php docker/scheduler.php docker/reset.php docker/
 RUN mkdir -p api/storage/logs api/storage/cache backups \
     && chown -R www-data:www-data api/storage backups
