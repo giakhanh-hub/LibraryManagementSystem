@@ -9,8 +9,8 @@
   --inset: inset 0 1px 2px rgb(0 0 0 / 55%), 0 0 0 1px var(--line);
   --ring: 0 0 0 1px rgb(226 236 244 / 10%);
   --lift: 0 1px 2px rgb(0 0 0 / 50%), 0 6px 16px rgb(0 0 0 / 28%);
-  --sans: "Geist", "Segoe UI", system-ui, sans-serif;
-  --mono: "Geist Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
   --ease: cubic-bezier(.2, 0, 0, 1);
   --side: 236px; --gutter: 24px;
   color-scheme: dark;
