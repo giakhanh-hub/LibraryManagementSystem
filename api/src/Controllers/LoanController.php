@@ -14,7 +14,7 @@ final class LoanController
 {
     private const LOOKUP_LIMIT = 20;
 
-    private static function borrower(array $row): array
+    public static function borrower(array $row): array
     {
         $policy = LoanBook::policy($row['member_type']);
         $counters = LoanBook::counters($row['id']);
