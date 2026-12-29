@@ -9,21 +9,23 @@ permissions:
 
 jobs:
   test:
+    name: PHP ${{ matrix.php }}, Node ${{ matrix.node }}, MariaDB ${{ matrix.mariadb }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { php: '8.0', node: '24' }
-          - { php: '8.6', node: '26' }
+          - { php: '8.0', node: '24', mariadb: '10.4' }
+          - { php: '8.6', node: '26', mariadb: '10.11' }
     services:
       mariadb:
-        image: mariadb:10.4
+        image: mariadb:${{ matrix.mariadb }}
         env:
           MARIADB_ROOT_PASSWORD: ci-only-password
         ports: ['3306:3306']
         options: >-
-          --health-cmd="mysqladmin ping -h127.0.0.1 -pci-only-password"
+          --health-cmd="mysqladmin ping -h127.0.0.1 -pci-only-password || mariadb-admin ping -h127.0.0.1 -pci-only-password"
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       DB_HOST: 127.0.0.1
@@ -47,9 +49,47 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y mariadb-client
       - run: npm ci --prefix web
       - run: npm exec --prefix web -- playwright install --with-deps chromium
-      - run: npm run build --prefix web
-      - run: php tests/rules.php
-      - run: node --test tests/api.test.mjs
-      - run: node --test tests/library.test.mjs
-      - run: node --test tests/upgrade.test.mjs
-      - run: node --test tests/e2e.test.mjs
+      - name: Production build
+        run: npm run build --prefix web
+      - name: Unit rules
+        run: php tests/rules.php
+      - name: API
+        run: node --test tests/api.test.mjs
+      - name: Library workflows
+        run: node --test tests/library.test.mjs
+      - name: Security
+        run: node --test tests/security.test.mjs
+      - name: Migration from the first schema
+        run: node --test tests/upgrade.test.mjs
+      - name: Browser end to end
+        run: node --test tests/e2e.test.mjs
+
+  docker:
+    name: Docker Compose install and restart
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEMO_PASSWORD: ci-demo-Pass1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm exec --prefix web -- playwright install --with-deps chromium
+      - name: Start from empty volumes
+        run: |
+          sed -e 's/^DB_PASSWORD=.*/DB_PASSWORD=ci-only-db-password/' -e 's/^SEED_DEMO=.*/SEED_DEMO=1/' \
+              -e "s/^DEMO_PASSWORD=.*/DEMO_PASSWORD=$DEMO_PASSWORD/" .env.example > .env
+          docker compose up -d --build --wait
+      - name: Smoke test
+        run: SMOKE_STATE=$RUNNER_TEMP/smoke.json node --test tests/smoke.mjs
+      - name: Recreate the containers and check the data survived
+        run: |
+          docker compose down
+          docker compose up -d --wait
+          SMOKE_STATE=$RUNNER_TEMP/smoke.json node --test tests/smoke.mjs
+      - if: failure()
+        run: docker compose logs

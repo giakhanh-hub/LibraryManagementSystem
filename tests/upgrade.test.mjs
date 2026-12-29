@@ -37,7 +37,7 @@ test('existing loans survive the upgrade and the backup restores the old databas
     const port = env.DB_PORT ? [`-P${env.DB_PORT}`] : []
     php(`$db = Library\\Database::connect(null); $db->exec('DROP DATABASE library_upgrade_test');
       $db->exec('CREATE DATABASE library_upgrade_test CHARACTER SET utf8mb4');`)
-    execFileSync(process.env.MYSQL || 'mysql', ['-h127.0.0.1', ...port, `-u${env.DB_USER || 'root'}`, '--default-character-set=utf8mb4', 'library_upgrade_test'],
+    execFileSync(process.env.MYSQL || 'mysql', [`-h${env.DB_HOST || '127.0.0.1'}`, ...port, `-u${env.DB_USER || 'root'}`, '--default-character-set=utf8mb4', 'library_upgrade_test'],
       { env, input: readFileSync(backup) })
     assert.deepEqual(counts(), before)
     assert.equal(sql(env, 'SELECT SUM(copies) AS n FROM books')[0].n, copies)
