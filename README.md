@@ -103,6 +103,8 @@ node --test tests/upgrade.test.mjs
 node --test tests/e2e.test.mjs
 ```
 
+One password reset test reads InnoDB's lock tables, so a database user other than root also needs the `PROCESS` privilege.
+
 Set `PHP_BIN` if `php` is not on your `PATH`, and `MYSQL` and `MYSQLDUMP` for the upgrade test if those programs are not.
 
 ## Credits and licence

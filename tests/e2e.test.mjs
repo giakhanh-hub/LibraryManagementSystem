@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { PASSWORD, PNG, environment, install, mailServer, phpServer, root, sql, temporaryDirectory } from './support.mjs'
 import { labelVideo } from './label-video.mjs'
 
@@ -468,6 +469,9 @@ describe('reader', () => {
     await button('Xác nhận').click()
     await button('Đăng ký').click()
     await see('Email kích hoạt đã được gửi tới moi.dang@example.com')
+    // one request for each of the three clicks above
+    const bucket = createHash('sha256').update('register-check|127.0.0.1').digest('hex')
+    assert.equal(db('SELECT COUNT(*) AS n FROM throttle WHERE bucket = ?', [bucket])[0].n, 3)
     const link = mail.messages.at(-1).body.match(/http:\S+token=[a-f0-9]+/)[0]
     await page.goto(link)
     await see('Kích hoạt tài khoản thành công')
