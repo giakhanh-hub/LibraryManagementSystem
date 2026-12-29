@@ -6,7 +6,7 @@ defineProps({ file: { type: Object, default: null } })
 
 <template>
   <div class="file">
-    <input type="file" v-bind="$attrs" />
+    <input type="file" title="Chọn ảnh" v-bind="$attrs" />
     <span class="btn" aria-hidden="true">Chọn ảnh</span>
     <span class="file-name">{{ file?.name ?? 'Chưa chọn ảnh' }}</span>
   </div>
