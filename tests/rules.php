@@ -156,27 +156,24 @@ same((new DateTimeImmutable('now', new DateTimeZone('Asia/Ho_Chi_Minh')))->forma
 
 // A second connection shows which rows are locked while a loan is being made.
 $other = Database::connect(Config::get('DB_NAME'));
-$other->exec('SET SESSION innodb_lock_wait_timeout = 1');
-$blocked = static function (string $sql) use ($other): bool {
-    $other->beginTransaction();
+$blocked = static function (string $table, int $id) use ($other): bool {
     try {
-        $other->query($sql)->fetchAll();
-        return false;
+        // Outside a transaction the probe releases its own lock at once; NOWAIT fails instead of queueing.
+        $other->query("SELECT id FROM $table WHERE id = $id FOR UPDATE NOWAIT")->fetchAll();
     } catch (PDOException $error) {
         return ($error->errorInfo[1] ?? null) === 1205;
-    } finally {
-        $other->rollBack();
     }
+    return false;
 };
 $x = $newMember();
 $y = $newBook(1);
 Database::transaction(static function () use ($x, $y, $blocked): void {
     LoanBook::member($x, true);
     Database::one('SELECT id FROM books WHERE id = ? FOR UPDATE', [$y]);
-    ok($blocked("SELECT id FROM members WHERE id = $x FOR UPDATE"), 'the member row is locked while lending');
-    ok($blocked("SELECT id FROM books WHERE id = $y FOR UPDATE"), 'the book row is locked while lending');
+    ok($blocked('members', $x), 'the member row is locked while lending');
+    ok($blocked('books', $y), 'the book row is locked while lending');
 });
-ok(!$blocked("SELECT id FROM books WHERE id = $y FOR UPDATE"), 'locks are released afterwards');
+ok(!$blocked('books', $y), 'locks are released afterwards');
 
 echo "\nPASS: $passed  FAIL: $failed\n";
 exit($failed === 0 ? 0 : 1);
