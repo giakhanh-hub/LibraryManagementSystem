@@ -66,6 +66,13 @@ async function visit(path) {
 }
 const see = text => page.getByText(text, { exact: false }).first().waitFor()
 const button = name => page.getByRole('button', { name, exact: true })
+const scan = async code => {
+  await page.locator('.scan-row input').fill(code)
+  await page.keyboard.press('Enter')
+}
+const value = (statement, params) => Object.values(db(statement, params)[0])[0]
+const freeCopy = book => value('SELECT c.barcode FROM book_copies c LEFT JOIN loans l ON l.open_copy = c.id LEFT JOIN reservations r ON r.held_copy = c.id WHERE c.book_id = ? AND l.id IS NULL AND r.id IS NULL ORDER BY c.id LIMIT 1', [book])
+const figure = label => page.locator('.figures > div', { has: page.getByText(label, { exact: true }) }).locator('dd').first().innerText()
 const fill = async values => { for (const [name, value] of Object.entries(values)) await page.fill(`[name=${name}]`, value) }
 const rows = () => page.locator('main table').first().locator('tbody tr')
 
@@ -91,10 +98,13 @@ describe('librarian', () => {
     await see('Chưa nhập mật khẩu.')
     await shot('login')
     await signIn('admin001')
-    await see('Tổng quan hôm nay')
-    assert.deepEqual(await page.locator('.home-title').allInnerTexts(), ['Thể loại', 'Sách', 'Người dùng', 'Mượn / trả', 'Lịch sử mượn'])
-    const borrowed = db('SELECT COUNT(*) AS n FROM loans WHERE returned_on IS NULL')[0].n
-    assert.equal(await page.locator('.figures dd').nth(2).innerText(), String(borrowed))
+    await see('Trong khoảng thời gian')
+    assert.equal(await figure('Đang được mượn'), String(value('SELECT COUNT(*) FROM loans WHERE returned_on IS NULL')))
+    assert.equal(await figure('Đầu sách'), String(value('SELECT COUNT(*) FROM books')))
+    await button('12 tháng').click()
+    await page.locator('svg.chart g title').nth(11).waitFor({ state: 'attached' })
+    await button('30 ngày').click()
+    await page.locator('svg.chart g title').nth(29).waitFor({ state: 'attached' })
     await shot('dashboard')
     await page.locator('.account-button').click()
     await see('Đăng nhập lúc')
@@ -137,7 +147,7 @@ describe('librarian', () => {
 
   test('adds a book with a cover, views it and deletes it', async () => {
     await goto('/sach')
-    await see('Số sách tìm thấy: 24')
+    await see('Số sách tìm thấy: 98')
     await shot('books')
     await page.getByRole('link', { name: 'Thêm sách' }).click()
     // the list page also has a category filter; wait for the form
@@ -207,35 +217,116 @@ describe('librarian', () => {
     assert.match(mail.messages.at(-1).body, /Mật khẩu mới: \w{10}/)
   })
 
-  test('lends, renews, returns and reads the history', async () => {
+  test('lends at the desk with scanned codes, then renews and returns', async () => {
+    const [first, second] = [freeCopy(90), freeCopy(91)]
     await goto('/muon-sach')
-    await button('Xác nhận').click()
-    await see('Chưa chọn người mượn.')
-    await page.waitForFunction(() => document.querySelector('#member')?.options.length > 3)
-    await page.selectOption('#member', '10')
-    await page.getByLabel('Tìm sách').fill('Tiêu ít')
-    await page.locator('#book option[value="6"]').waitFor({ state: 'attached' })
-    await page.selectOption('#book', '6')
+    assert.ok(await page.locator('.scan-row input').evaluate(el => el === document.activeElement), 'scan box has focus')
+    await scan('KHONG-CO')
+    await see('Không có gì khớp với mã')
+    await scan(first)
+    await see('Đây là mã sách, không phải mã bạn đọc.')
+    await scan('M0000010')
+    await see('Quét mã sách')
+    // two scans in a row, without waiting for the first answer
+    await scan(first)
+    await scan(second)
+    await see('Sách đang chọn (2)')
+    await scan(first)
+    await see('đã có trong danh sách')
+    await scan(value('SELECT isbn FROM books WHERE id = 90'))
+    await see('Đây là mã ISBN của đầu sách')
+    await page.locator('tbody tr').nth(1).getByRole('button', { name: /^Bỏ / }).click()
     await shot('lend')
-    await button('Xác nhận').click()
-    await button('Lưu phiếu mượn').click()
-    await see('Đã lập phiếu mượn')
-    await page.getByRole('link', { name: 'Xem sổ mượn – trả' }).click()
-    await see('Số phiếu tìm thấy')
-    await shot('ledger')
-    await fill({ reader: 'GV003', book: 'Tiêu ít' })
+    await button('Cho mượn 1 cuốn').click()
+    await see('Phiếu mượn')
+    await shot('loan-slip')
+
+    await goto('/so-muon-tra')
+    await fill({ reader: value('SELECT member_code FROM members WHERE id = 10') })
     await button('Tìm kiếm').click()
-    await see('Số phiếu tìm thấy: 1')
-    await button('Gia hạn').click()
+    await see('Số phiếu tìm thấy')
+    const title = value('SELECT title FROM books WHERE id = 90')
+    const row = rows().filter({ hasText: title })
+    await row.getByRole('button', { name: 'Gia hạn' }).click()
     await page.locator('dialog').getByRole('button', { name: 'Gia hạn' }).click()
     await see('Đã gia hạn')
-    await button('Trả').click()
-    await page.locator('dialog').getByRole('button', { name: 'Xác nhận trả' }).click()
-    await see('Đã nhận trả sách')
-    await see('Không tìm thấy dữ liệu phù hợp.')
-    await goto('/so-muon-tra?overdue_group=15%2B&status=overdue')
-    await see('Quá hạn')
+    await shot('ledger')
 
+    await goto('/tra-sach')
+    await scan(first)
+    await page.getByLabel('Hư hỏng').check()
+    await button('Xác nhận trả').click()
+    await see('Chưa nhập ghi chú về sự cố.')
+    await page.getByLabel('Tốt').check()
+    await button('Xác nhận trả').click()
+    await see('Đã nhận trong phiên này')
+    await scan(first)
+    await see('không có phiếu mượn nào đang mở')
+
+    // the normal case needs no mouse: scan, Enter
+    await scan(freeCopy(91))
+    await see('không có phiếu mượn nào đang mở')
+    const held = value("SELECT c.barcode FROM loans l JOIN book_copies c ON c.id = l.copy_id WHERE l.returned_on IS NULL AND l.book_id = 32 LIMIT 1")
+    await scan(held)
+    await page.getByRole('button', { name: 'Xác nhận trả' }).and(page.locator(':focus')).waitFor()
+    await page.keyboard.press('Enter')
+    await see('Để riêng cuốn này cho')
+    await shot('return')
+  })
+
+  test('explains when the camera cannot be used', async () => {
+    await goto('/muon-sach')
+    await page.evaluate(() => { delete window.BarcodeDetector })
+    await button('Camera').click()
+    await see('không quét được bằng camera')
+    await page.evaluate(() => {
+      window.BarcodeDetector = class {}
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
+    })
+    await button('Camera').click()
+    await see('Bạn chưa cho phép dùng camera')
+  })
+
+  test('records a damaged copy and finds it in reports and the log', async () => {
+    const barcode = freeCopy(12)
+    const id = value('SELECT id FROM book_copies WHERE barcode = ?', [barcode])
+    await goto(`/ban-sao/${id}`)
+    await page.selectOption('#service', 'maintenance')
+    await button('Cập nhật tình trạng').click()
+    await see('Chưa nhập lý do.')
+    await page.selectOption('#condition', 'damaged')
+    await page.fill('#reason', 'Bung gáy')
+    await button('Cập nhật tình trạng').click()
+    await see('Đã lưu.')
+    await see('Bung gáy')
+    await shot('copy')
+
+    await goto(`/in-nhan?book_id=12`)
+    await page.locator('.label-card svg rect').first().waitFor({ state: 'attached' })
+
+    await goto('/bao-cao')
+    await page.selectOption('#name', 'damaged')
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Tải CSV' }).click()])
+    assert.match(download.suggestedFilename(), /^mat-hong-\d{8}\.csv$/)
+
+    await goto('/nhat-ky')
+    await see('Đổi tình trạng bản sao')
+    await shot('audit')
+
+    await goto('/quy-dinh')
+    await page.fill('#hold_hours', '0')
+    await button('Lưu quy định').click()
+    await see('Nhập từ 1 đến 240.')
+    await page.fill('#hold_hours', '48')
+    await button('Lưu quy định').click()
+    await see('Đã lưu quy định.')
+
+    await goto('/dat-truoc')
+    await rows().first().waitFor()
+    await shot('reservations')
+  })
+
+  test('reads the history', async () => {
     await goto('/lich-su-muon')
     await see('Số đầu sách có lượt mượn')
     await rows().first().waitFor()
@@ -276,7 +367,7 @@ describe('reader', () => {
 
     await signIn('moi.dang@example.com', 'matkhau123')
     await goto('/sach-cua-toi')
-    await see('Bạn chưa mượn sách nào.')
+    await see('Bạn không giữ cuốn sách nào.')
     await goto('/ho-so')
     await page.waitForSelector('[name=name]')
     await fill({ name: 'Đặng Tên Mới' })
@@ -304,19 +395,21 @@ describe('reader', () => {
 
   test('searches the public catalogue', async () => {
     await visit('/tra-cuu')
-    await see('Số sách tìm thấy: 24')
+    await see('Số sách tìm thấy: 98')
     await shot('catalog')
     await fill({ q: 'MySQL' })
     await button('Tìm kiếm').click()
     await see('Số sách tìm thấy: 1')
     await page.getByRole('button', { name: 'Sổ tay truy vấn MySQL', exact: true }).click()
-    await page.locator('dialog').getByText('9780000200020').waitFor()
+    await page.locator('dialog').getByText(value('SELECT isbn FROM books WHERE id = 2')).waitFor()
     await page.locator('dialog').getByRole('button', { name: 'Đóng', exact: true }).click()
   })
 
   test('sees own loans, renews one and cannot open librarian screens', async () => {
     await signIn('minh.anh@example.com')
-    assert.deepEqual(await page.locator('.home-title').allInnerTexts(), ['Tra cứu sách', 'Sách của tôi', 'Hồ sơ'])
+    await see('Gợi ý theo sách bạn đã đọc')
+    assert.equal(await page.locator('.cards li').count(), 6)
+    await shot('reader-home')
     await goto('/sach-cua-toi')
     await see('Lịch sử đã trả')
     await shot('my-books')
@@ -324,12 +417,31 @@ describe('reader', () => {
     await button('Gia hạn').first().click()
     await page.locator('dialog').getByRole('button', { name: 'Gia hạn' }).click()
     await see('Đã gia hạn “')
-    for (const path of ['/the-loai', '/sach', '/ban-doc', '/muon-sach', '/so-muon-tra', '/lich-su-muon']) {
+    for (const path of ['/the-loai', '/sach', '/ban-doc', '/muon-sach', '/so-muon-tra', '/lich-su-muon', '/ban-sao', '/nhat-ky', '/quy-dinh']) {
       await goto(path)
       await see('Bạn không có quyền truy cập')
       await page.waitForSelector('[name=login]')
       assert.match(page.url(), /#\/dang-nhap/, path)
     }
+  })
+
+  test('reserves a book, sees the queue place, cancels and reads notices', async () => {
+    await signIn('minh.anh@example.com')
+    await goto('/tra-cuu?book=53')
+    await page.locator('dialog').getByRole('button', { name: 'Đặt trước' }).click()
+    await see('Bạn đang ở vị trí thứ 2.')
+    await shot('reserve')
+    await page.keyboard.press('Escape')
+    await goto('/sach-cua-toi')
+    const title = value('SELECT title FROM books WHERE id = 53')
+    const item = page.locator('.plain li', { hasText: title })
+    await item.getByRole('button', { name: 'Hủy đặt' }).click()
+    await page.locator('dialog').getByRole('button', { name: 'Hủy đặt' }).click()
+    await see(`Đã hủy đặt “${title}”.`)
+    await goto('/thong-bao')
+    await button('Đánh dấu đã đọc tất cả').click()
+    await see('0 thông báo chưa đọc')
+    await shot('notifications')
   })
 
   test('is signed out after being locked', async () => {
@@ -357,9 +469,10 @@ describe('layout', () => {
       await page.setViewportSize({ width, height: 800 })
       await signIn('admin001')
       await check(['/', '/the-loai', '/the-loai/them', '/sach', '/sach/them', '/sach/1/sua', '/ban-doc', '/ban-doc/1/sua',
-        '/muon-sach', '/so-muon-tra', '/lich-su-muon'])
+        '/muon-sach', '/tra-sach', '/dat-truoc', '/ban-sao', '/ban-sao/1', '/in-nhan?book_id=1', '/so-muon-tra', '/lich-su-muon',
+        '/bao-cao', '/nhat-ky', '/quy-dinh'])
       await signIn('minh.anh@example.com')
-      await check(['/', '/tra-cuu', '/sach-cua-toi', '/ho-so'])
+      await check(['/', '/tra-cuu', '/sach-cua-toi', '/thong-bao', '/gioi-thieu', '/ho-so'])
     }
     await page.setViewportSize({ width: 390, height: 780 })
     await goto('/sach-cua-toi')
