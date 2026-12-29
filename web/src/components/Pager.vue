@@ -1,0 +1,20 @@
+<script setup>
+defineProps({ data: { type: Object, required: true }, sizes: { type: Boolean, default: true } })
+defineEmits(['page', 'limit'])
+</script>
+
+<template>
+  <div class="pager">
+    <label v-if="sizes">Số dòng
+      <select class="input input-inline" :value="data.limit" @change="$emit('limit', Number($event.target.value))">
+        <option :value="10">10</option>
+        <option :value="20">20</option>
+      </select>
+    </label>
+    <span>Trang {{ data.page }} / {{ data.total_pages }}</span>
+    <span class="pager-buttons">
+      <button type="button" class="btn btn-sm" :disabled="data.page <= 1" @click="$emit('page', data.page - 1)">Trước</button>
+      <button type="button" class="btn btn-sm" :disabled="data.page >= data.total_pages" @click="$emit('page', data.page + 1)">Sau</button>
+    </span>
+  </div>
+</template>
