@@ -33,6 +33,9 @@ final class AccountController
         ]);
         $bucket = 'sign-in|' . Throttle::address() . '|' . mb_strtolower($login);
         Throttle::check($bucket, 10, 900);
+        // and across logins, against guessing one password on many accounts
+        $wide = 'sign-in|' . Throttle::address();
+        Throttle::check($wide, 100, 900);
         $staff = !str_contains($login, '@');
         $row = $staff
             ? Database::one('SELECT id, password_hash FROM staff WHERE username = ?', [$login])
@@ -40,6 +43,7 @@ final class AccountController
         // dummy hash: same response time for unknown accounts
         if (!password_verify($password, $row['password_hash'] ?? '$2y$10$usesomesillystringforsalt$') || $row === null) {
             Throttle::hit($bucket);
+            Throttle::hit($wide);
             Audit::record('session.sign_in', null, null, ['login' => mb_substr($login, 0, 100)], 'denied');
             throw new HttpError(401, 'Thông tin đăng nhập không đúng.');
         }
