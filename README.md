@@ -1,40 +1,57 @@
 # LibraryManagementSystem
 
-A library management web app for a small school library: the librarian runs the catalogue, the reader accounts and the lending desk; readers search the catalogue and follow their own loans. The interface is in Vietnamese.
+A web app for a small school library. It tracks every physical copy, keeps the lending desk fast with barcodes, queues readers for books that are out, and shows the librarian what needs attention. The interface is in Vietnamese.
+
+## What it solves
+
+A title with a quantity cannot say which book is missing, torn or promised to someone. Here each copy has its own code, shelf, condition and history, and the number available is always counted from the copies. A reader who finds every copy out can join a queue instead of asking again every week.
 
 ## Features
 
-**Librarian**
+**At the desk**
 
-- Dashboard with today's figures and the longest overdue loans
-- Categories and books: search, filters, paging, create and edit with a confirmation step, cover images, delete protection
-- Members: create, edit, lock and unlock, delete, send a new password on request
-- Lending with stock checks and overdue blocking: students may hold 5 books for 14 days, teachers 10 for 30, and each loan can be renewed once for 7 days
-- Loan ledger with returns, renewals and overdue filters
-- Borrowing history by book or by member
+- Scan a reader card, scan the books, confirm once; print the loan slip
+- Scan a returned book to see its loan, record wear, damage or loss, and get told to set it aside when someone is waiting
+- Works with a keyboard-style scanner, typed codes, or the camera where the browser supports it
 
-**Reader**
+**Collection**
 
-- Registration with email activation, password reset request
-- Profile, avatar and password change
-- Public catalogue search (no sign-in needed)
-- Current loans, self-service renewal and return history
+- Copies with barcodes, shelf, condition, maintenance, loss, withdrawal and full history
+- Printable barcode labels and reader cards
+- Search by title, author, ISBN, keyword, shelf or copy code, with or without Vietnamese accents
 
-**Behind the scenes**
+**Readers**
 
-- Role-based sessions, CSRF protection, prepared statements, validated uploads
-- Transactions and row locks so the last copy cannot be lent twice
-- A command-line job that removes accounts never activated
+- Public catalogue with availability, expected return date and similar books
+- Reservations with queue position, a 48-hour pickup window and in-app notices
+- Current loans, self-service renewal, history and suggestions based on past reading
+- Registration with email activation, password reset request, profile and avatar
+
+**Oversight**
+
+- Dashboard over any date range: loans and returns, late rate, demand, idle titles
+- CSV and XLSX reports
+- Activity log of sign-ins and every change to books, loans, accounts and rules
+- Lending rules editable in the app (defaults: students 5 books for 14 days, teachers 10 for 30, one renewal of 7 days)
+
+**Safety**
+
+- Role checks on every endpoint, CSRF tokens, prepared statements, validated uploads, sign-in rate limits
+- Transactions and row locks so one copy cannot be lent twice, and repeated submits do not create a second loan
 
 ## Screenshots
 
-| Dashboard | Loan ledger |
+| Dashboard | Lending desk |
 | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Loan ledger](docs/screenshots/ledger.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Lending desk](docs/screenshots/lend.png) |
 
-| Books | Reader on a phone |
+| Return with a reader waiting | Book details and reservation |
 | --- | --- |
-| ![Books](docs/screenshots/books.png) | <img src="docs/screenshots/reader-mobile.png" alt="Reader's loans on a phone" width="260"> |
+| ![Return](docs/screenshots/return.png) | ![Catalogue](docs/screenshots/catalog.png) |
+
+| Reader home | On a phone |
+| --- | --- |
+| ![Reader home](docs/screenshots/reader-home.png) | <img src="docs/screenshots/reader-mobile.png" alt="Reader's loans on a phone" width="260"> |
 
 ## Tech stack
 
@@ -51,10 +68,11 @@ Tested with PHP 8.0 and 8.6, Node.js 24 and 26, and MariaDB 10.4.
 | --- | --- |
 | `api/public` | the only directory a web server should expose |
 | `api/src` | routing, sessions, controllers and the lending rules |
-| `api/storage` | uploaded images and logs |
-| `db` | schema, installer and demo data |
+| `api/storage` | uploaded images, logs and cache |
+| `db` | schema, migrations, installer and demo data |
 | `web` | the Vue client |
-| `tests` | lending rule, HTTP and browser tests |
+| `tests` | rule, HTTP, upgrade and browser tests |
+| `docs` | [running the library](docs/operations.md), [dashboard figures](docs/metrics.md), [suggestions](docs/recommendations.md) |
 
 ## Getting started
 
@@ -92,46 +110,30 @@ Demo accounts use your `DEMO_PASSWORD`:
 
 With `MAIL_TRANSPORT=file`, activation and password emails are written to `MAIL_DIR` (by default `api/storage/logs/mail`) instead of being sent. Use `smtp` and the `MAIL_*` settings to deliver them.
 
-The demo people, books, authors and publishers are fictional. The covers are drawings generated by `db/demo/make-covers.mjs`.
+The demo library has 98 books, 284 copies and about a year of loans, with overdue books, reservation queues and damaged and lost copies. All people, books, authors, publishers and ISBN-like numbers are invented, and the covers are drawings generated by `db/demo/make-covers.mjs`.
 
-## Hourly account cleanup
-
-Accounts still not activated a day after registration are removed by a command-line job. Run it once by hand to check that it can reach the database:
-
-```sh
-php api/bin/delete-pending-accounts.php
-```
-
-It prints `deleted N accounts`, appends the result to `api/storage/logs/delete-pending-accounts.log` and exits with code 1 on failure. It can be started from any directory. The account that runs it needs write access to `api/storage`.
-
-Then schedule it every hour. On Linux, add this line with `crontab -e`, using your own paths:
-
-```cron
-0 * * * * /usr/bin/php /var/www/LibraryManagementSystem/api/bin/delete-pending-accounts.php
-```
-
-On Windows, run this once in a Command Prompt, using your own paths:
-
-```bat
-schtasks /Create /TN "Library account cleanup" /SC HOURLY /TR "C:\xampp\php\php.exe C:\LibraryManagementSystem\api\bin\delete-pending-accounts.php"
-```
+To upgrade a database from an earlier version, run `php db/migrate.php --backup=library-before.sql`. Reminders and hold expiry need `php api/bin/notify.php` on a schedule. Both are described in [running the library](docs/operations.md).
 
 ## Tests
 
-The tests create and reset their own databases (`library_management_system_test` and `library_management_system_rules_test`), using the connection in `api/.env`.
+The tests create and reset their own databases (names starting with `library_`), using the connection in `api/.env`.
 
 ```sh
 npm ci --prefix web
 npm exec --prefix web -- playwright install chromium
 php tests/rules.php
 node --test tests/api.test.mjs
+node --test tests/library.test.mjs
+node --test tests/upgrade.test.mjs
 node --test tests/e2e.test.mjs
 ```
 
-Set `PHP_BIN` if `php` is not on your `PATH`.
+Set `PHP_BIN` if `php` is not on your `PATH`, and `MYSQL` and `MYSQLDUMP` for the upgrade test if the client programs are not.
 
 ## Maintainer and background
 
 Maintainer: [giakhanh-hub](https://github.com/giakhanh-hub)
 
 A library system was first built as a team project with [DangTAnh](https://github.com/DangTAnh), [anhzxje](https://github.com/anhzxje) and others. This repository is a separate implementation for the same kind of needs, with its own database design, server code and tests; it does not include that project's source code or history.
+
+No licence has been chosen yet, so the code is not offered for reuse.
