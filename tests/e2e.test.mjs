@@ -7,6 +7,7 @@ import { createRequire } from 'node:module'
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PASSWORD, PNG, environment, install, mailServer, phpServer, root, sql, temporaryDirectory } from './support.mjs'
+import { code39 } from '../web/src/lib/code39.js'
 
 const require = createRequire(join(root, 'web/package.json'))
 const { chromium } = require('playwright')
@@ -38,16 +39,41 @@ before(async () => {
     await new Promise(done => setTimeout(done, 100))
   }
   browser = await chromium.launch()
-  page = await (await browser.newContext({ viewport: { width: 1366, height: 860 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' })).newPage()
-  page.setDefaultTimeout(8000)
-  page.on('pageerror', error => problems.push(`${page.url()} ${error.message}`))
-  page.on('console', message => {
+  page = await openPage(browser)
+})
+
+async function openPage(of) {
+  const opened = await (await of.newContext({ viewport: { width: 1366, height: 860 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' })).newPage()
+  opened.setDefaultTimeout(8000)
+  opened.on('pageerror', error => problems.push(`${opened.url()} ${error.message}`))
+  opened.on('console', message => {
     // the browser logs 4xx itself, ignore those
     if (['error', 'warning'].includes(message.type()) && !message.text().startsWith('Failed to load resource')) {
-      problems.push(`${page.url()} ${message.text()}`)
+      problems.push(`${opened.url()} ${message.text()}`)
     }
   })
-})
+  return opened
+}
+
+/** Y4M video showing each barcode for three seconds with a blank second after it. */
+function labelVideo(codes) {
+  const [width, height, fps] = [640, 360, 10]
+  const frame = code => {
+    const luma = Buffer.alloc(width * height, 235)
+    if (code) {
+      const { bars, width: units } = code39(code)
+      const unit = Math.floor((width - 80) / units)
+      const left = Math.floor((width - units * unit) / 2)
+      for (let y = 100; y < 260; y++) {
+        for (const [x, w] of bars) luma.fill(16, y * width + left + x * unit, y * width + left + (x + w) * unit)
+      }
+    }
+    return Buffer.concat([Buffer.from('FRAME\n'), luma, Buffer.alloc(width * height / 2, 128)])
+  }
+  const blank = frame()
+  const frames = codes.flatMap(code => [...Array(3 * fps).fill(frame(code)), ...Array(fps).fill(blank)])
+  return Buffer.concat([Buffer.from(`YUV4MPEG2 W${width} H${height} F${fps}:1 Ip A1:1 C420jpeg\n`), ...frames])
+}
 
 after(async () => {
   await browser?.close()
@@ -276,15 +302,80 @@ describe('librarian', () => {
 
   test('explains when the camera cannot be used', async () => {
     await goto('/muon-sach')
-    await page.evaluate(() => { delete window.BarcodeDetector })
+    const fail = name => page.evaluate(name => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', name))
+    }, name)
+    for (const [name, message] of [['NotAllowedError', 'Bạn chưa cho phép dùng camera'], ['NotFoundError', 'Không tìm thấy camera'], ['NotReadableError', 'ứng dụng khác đang dùng']]) {
+      await fail(name)
+      await button('Camera').click()
+      await see(message)
+    }
+    // no camera API at all, as on an insecure page
+    await page.evaluate(() => Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true }))
     await button('Camera').click()
-    await see('không quét được bằng camera')
-    await page.evaluate(() => {
-      window.BarcodeDetector = class {}
-      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError'))
-    })
-    await button('Camera').click()
-    await see('Bạn chưa cho phép dùng camera')
+    await see('không dùng được camera')
+    await page.reload()
+  })
+
+  test('reads barcode labels through the camera, one after another', async () => {
+    const copies = [freeCopy(92), freeCopy(93)]
+    const video = join(images.path, 'labels.y4m')
+    writeFileSync(video, labelVideo(copies))
+    // Chromium plays the file as the webcam; no physical camera is involved
+    const camera = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`] })
+    const before = page
+    const hosts = new Set()
+    try {
+      page = await openPage(camera)
+      page.on('request', request => hosts.add(new URL(request.url()).hostname))
+      await signIn('admin001')
+      await goto('/muon-sach')
+      await scan('M0000010')
+      await see('Quét mã sách')
+      await button('Camera').click()
+      await see('Sách đang chọn (2)')
+      for (const code of copies) {
+        const copyCode = value('SELECT copy_code FROM book_copies WHERE barcode = ?', [code])
+        await rows().filter({ hasText: copyCode }).waitFor()
+      }
+      await shot('camera')
+      await button('Cho mượn 2 cuốn').click()
+      await see('Phiếu mượn')
+
+      // the same two labels, returned without touching the keyboard
+      await goto('/tra-sach')
+      await page.getByLabel('Trả liên tục').check()
+      await button('Camera').click()
+      await see('Đã nhận trong phiên này (2)')
+      assert.equal(value('SELECT COUNT(*) FROM loans l JOIN book_copies c ON c.id = l.copy_id WHERE c.barcode IN (?, ?) AND l.returned_on IS NULL', copies), 0)
+      // the decoder comes from this site, not a CDN
+      assert.deepEqual([...hosts], ['127.0.0.1'])
+    } finally {
+      page = before
+      await camera.close()
+    }
+  })
+
+  test('lays labels out on the chosen sheet, skipping used ones', async () => {
+    await goto('/in-nhan?book_id=1')
+    await see('In nhãn mã vạch')
+    const copies = value("SELECT COUNT(*) FROM book_copies WHERE book_id = 1")
+    await page.locator('.labels li').nth(copies - 1).waitFor()
+    await page.selectOption('[name=size]', 'a4x14')
+    await page.fill('[name=start]', '13')
+    await page.locator('.labels input').first().uncheck()
+    await see(`In ${copies - 1} nhãn`)
+    await page.emulateMedia({ media: 'print' })
+    const sheets = Math.ceil((12 + copies - 1) / 14)
+    assert.equal(await page.locator('.print-sheet').count(), sheets)
+    const box = await page.locator('.print-label').nth(12).boundingBox()
+    // 99.1 x 38.1 mm at 96 px per inch
+    assert.ok(Math.abs(box.width - 374.6) < 1.5 && Math.abs(box.height - 144) < 1.5, `label is ${box.width} x ${box.height}px`)
+    assert.equal(await page.locator('.print-label').nth(11).innerText(), '')
+    const pdf = await page.pdf({ preferCSSPageSize: true })
+    assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g).length, sheets)
+    await page.emulateMedia({ media: 'screen' })
+    await shot('labels')
   })
 
   test('records a damaged copy and finds it in reports and the log', async () => {

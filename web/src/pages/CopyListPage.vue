@@ -57,6 +57,7 @@ async function add() {
         </select>
       </label>
       <button type="submit" class="btn">Tìm kiếm</button>
+      <RouterLink v-if="!book && data?.total" class="btn" :to="{ name: 'labels', query: { q: filters.q || undefined, state: filters.state || undefined } }">In nhãn các bản đang lọc</RouterLink>
     </form>
     <p v-if="feedback" class="alert alert-success" role="status">{{ feedback }}</p>
     <StateBlock :loading="loading" :error="error" :empty="data?.total === 0" @retry="reload">

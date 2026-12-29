@@ -157,7 +157,11 @@ small.sub { display: block; }
 .scan-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .scan-row .input { flex: 1 1 220px; min-height: 44px; font-size: 1.1rem; }
 .scan-row .btn { min-height: 44px; }
-.scan-video { display: block; width: 100%; max-width: 360px; margin-top: 8px; border-radius: 4px; }
+.quick { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 16px; }
+.quick input { margin-top: 5px; }
+.viewfinder { max-width: 420px; margin-top: 8px; }
+.scan-video { display: block; width: 100%; border-radius: 4px; background: #000; }
+.viewfinder-status { margin: 6px 0; }
 .desk { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 16px; }
 .panel h2 { margin-top: 0; }
@@ -192,14 +196,26 @@ small.sub { display: block; }
 .barcode { margin: 0; text-align: center; }
 .barcode svg { display: block; width: 100%; height: 48px; fill: #000; background: #fff; }
 .barcode figcaption { font-size: .87rem; }
-.labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-.label-card { padding: 10px; border: 1px dashed var(--line); background: #fff; text-align: center; break-inside: avoid; }
-.label-card p { margin: 0 0 4px; font-size: .87rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.label-card { position: relative; display: grid; gap: 4px; min-width: 0; padding: 10px; border: 1px dashed var(--line); background: #fff; text-align: center; cursor: pointer; }
+.label-card input { position: absolute; top: 8px; left: 8px; }
+.label-card strong, .label-card > span { padding: 0 20px; font-size: .87rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.label-card.off { opacity: .45; }
+.print-sheets { display: none; }
+.print-sheet { display: grid; align-content: start; }
+.print-label { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 2mm 3mm; overflow: hidden; text-align: center; font-size: 8pt; line-height: 1.25; }
+.print-label strong, .print-label > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.print-label .barcode { margin-top: 1mm; }
+.print-label .barcode svg { height: 11mm; }
+.print-label .barcode figcaption { font-size: 8pt; }
 @media print {
   .topbar, .sidebar, .no-print, .actions, .steps { display: none !important; }
   .with-sidebar { display: block; }
   .content { padding: 0; }
   body, :root { background: #fff; }
+  .print-sheets { display: block; }
+  .print-sheet { break-after: page; }
+  .print-sheet:last-child { break-after: auto; }
 }
 
 /* Wide tables need room; below this they become labelled rows. */

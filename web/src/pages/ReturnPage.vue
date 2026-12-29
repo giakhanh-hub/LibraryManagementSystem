@@ -15,12 +15,20 @@ const errors = ref({})
 const busy = ref(false)
 const scanner = ref(null)
 const confirm = ref(null)
+// for a pile of books in good order: each scan records the return at once
+const quick = ref(false)
 
 async function scan(code) {
   message.value = ''
   errors.value = {}
   try {
     const found = await request(`/api/returns/lookup${query({ code })}`)
+    if (quick.value && found.loan) {
+      current.value = null
+      const body = { condition: found.copy.condition === 'worn' ? 'worn' : 'good', note: '', copy_id: found.copy.id }
+      done.value.unshift(await request(`/api/loans/${found.loan.id}/return`, { method: 'POST', body }))
+      return
+    }
     current.value = { copy: found.copy, loan: found.loan, candidates: found.candidates }
     condition.value = found.copy.condition === 'worn' ? 'worn' : 'good'
     note.value = ''
@@ -58,6 +66,10 @@ async function save() {
   <section class="page-form">
     <h1>Trả sách</h1>
     <ScanInput ref="scanner" label="Quét mã sách được trả" placeholder="Mã vạch hoặc mã bản sao" :handler="scan" />
+    <label class="check quick">
+      <input v-model="quick" type="checkbox" name="quick" @change="current = null; scanner.focus()" />
+      Trả liên tục: quét là ghi nhận ngay, không đổi tình trạng. Bỏ chọn khi có sách hỏng hoặc mất.
+    </label>
     <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
 
     <form v-if="current" class="panel" @submit.prevent="save">
@@ -89,7 +101,7 @@ async function save() {
     </form>
 
     <template v-if="done.length">
-      <h2>Đã nhận trong phiên này</h2>
+      <h2>Đã nhận trong phiên này ({{ done.length }})</h2>
       <ul class="plain" aria-live="polite">
         <li v-for="loan in done" :key="loan.id">
           <span class="spine">{{ loan.copy_code ?? '—' }}</span> {{ loan.book_name }} · {{ loan.reader_name }}
