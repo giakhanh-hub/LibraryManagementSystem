@@ -10,6 +10,9 @@ namespace Library;
  */
 final class Recommender
 {
+    /** Part of the cache key: raise it when terms or weighting change. */
+    public const VERSION = 2;
+
     public const WEIGHTS = ['title' => 2, 'keywords' => 3, 'author' => 4, 'category' => 3, 'summary' => 1];
 
     private const STOP = ['va', 'cua', 'la', 'cho', 'trong', 'mot', 'nhung', 'cac', 'voi', 've', 'tu', 'den', 'khi', 'nguoi', 'co', 'khong',
@@ -22,17 +25,26 @@ final class Recommender
             'u' => 'ùúủũụưừứửữự', 'y' => 'ỳýỷỹỵ', 'd' => 'đ'] as $plain => $marked) {
             $text = (string) preg_replace("/[$marked]/u", $plain, $text);
         }
-        return $text;
+        // marks typed separately from their letter
+        return (string) preg_replace('/\p{M}+/u', '', $text);
     }
 
     /** Words and neighbouring pairs: most Vietnamese words are two syllables. */
     public static function terms(string $text): array
     {
-        preg_match_all('/[\p{L}\p{N}]+/u', self::fold($text), $match);
-        $words = $match[0];
-        $terms = array_values(array_filter($words, static fn (string $w): bool => mb_strlen($w) > 1 && !in_array($w, self::STOP, true)));
-        for ($i = 1; $i < count($words); $i++) {
-            $terms[] = "{$words[$i - 1]}_{$words[$i]}";
+        $terms = [];
+        // a pair never crosses punctuation, so two keywords in a list stay apart
+        foreach (preg_split('/[^\p{L}\p{M}\p{N}\s]+/u', self::fold($text)) ?: [] as $phrase) {
+            preg_match_all('/[\p{L}\p{N}]+/u', $phrase, $match);
+            $words = $match[0];
+            foreach ($words as $i => $word) {
+                if (mb_strlen($word) > 1 && !in_array($word, self::STOP, true)) {
+                    $terms[] = $word;
+                }
+                if ($i > 0) {
+                    $terms[] = "{$words[$i - 1]}_$word";
+                }
+            }
         }
         return $terms;
     }

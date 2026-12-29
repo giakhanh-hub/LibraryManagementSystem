@@ -20,7 +20,8 @@ final class RecommendationController
         foreach (Database::all(
             "SELECT b.id, b.title, b.authors AS author, c.title AS category, b.keywords, b.summary FROM books b
                JOIN categories c ON c.id = b.category_id
-              WHERE EXISTS (SELECT 1 FROM book_copies x WHERE x.book_id = b.id AND x.service = 'in_service')",
+              WHERE EXISTS (SELECT 1 FROM book_copies x WHERE x.book_id = b.id AND x.service = 'in_service')
+              ORDER BY b.id",
         ) as $row) {
             $books[$row['id']] = $row;
         }
@@ -31,7 +32,7 @@ final class RecommendationController
     private static function vectors(array $books): array
     {
         $folder = __DIR__ . '/../../storage/cache';
-        $file = "$folder/suggest-" . md5(serialize([Recommender::WEIGHTS, $books])) . '.bin';
+        $file = "$folder/suggest-" . md5(serialize([Recommender::VERSION, Recommender::WEIGHTS, $books])) . '.bin';
         $kept = is_file($file) ? unserialize((string) file_get_contents($file), ['allowed_classes' => false]) : null;
         if (is_array($kept)) {
             return $kept;

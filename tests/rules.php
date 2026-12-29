@@ -251,6 +251,10 @@ same([2], array_column(Recommender::rank($vectors, [1], 1), 'id'), 'only as many
 same([], Recommender::rank($vectors, []), 'nothing known, nothing suggested');
 same([], Recommender::rank([], [1]), 'empty catalogue');
 same('duong', Recommender::fold('Đường'), 'accents are folded');
+same(['sql', 'chi', 'muc', 'chi_muc'], Recommender::terms('SQL, chỉ mục'), 'a word pair does not cross a comma');
+same([], Recommender::terms(' – !'), 'punctuation alone gives nothing');
+// accents typed as separate marks must not cut a word in two
+same(Recommender::terms('Đường'), Recommender::terms("\u{110}u\u{31B}o\u{31B}\u{300}ng"), 'composed and decomposed text match');
 
 echo "\nPASS: $passed  FAIL: $failed\n";
 exit($failed === 0 ? 0 : 1);
