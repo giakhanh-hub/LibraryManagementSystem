@@ -26,7 +26,9 @@ final class Mailer
             if (!is_dir($folder)) {
                 mkdir($folder, 0700, true);
             }
-            file_put_contents($folder . '/' . date('Ymd-His-') . bin2hex(random_bytes(3)) . '.eml', "$message\r\n");
+            if (file_put_contents($folder . '/' . date('Ymd-His-') . bin2hex(random_bytes(3)) . '.eml', "$message\r\n") === false) {
+                throw new RuntimeException('Could not write the mail file.');
+            }
             return;
         }
         self::smtp($from, $to, $message);

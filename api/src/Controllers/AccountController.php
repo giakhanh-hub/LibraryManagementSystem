@@ -31,13 +31,15 @@ final class AccountController
             'login' => $login === '' ? 'Chưa nhập email hoặc mã đăng nhập.' : null,
             'password' => $password === '' ? 'Chưa nhập mật khẩu.' : null,
         ]);
-        $attempt = Throttle::take('sign-in|' . Throttle::address() . '|' . mb_strtolower($login), 10, 900);
-        // and across logins, against guessing one password on many accounts
-        $wide = Throttle::take('sign-in|' . Throttle::address(), 100, 900);
         $staff = !str_contains($login, '@');
         $row = $staff
             ? Database::one('SELECT id, password_hash FROM staff WHERE username = ?', [$login])
             : Database::one('SELECT id, password_hash, state FROM members WHERE email = ?', [$login]);
+        // counted by account: the columns also match accented spellings of a login
+        $account = $row === null ? 'login ' . mb_strtolower($login) : ($staff ? 'staff ' : 'member ') . $row['id'];
+        $attempt = Throttle::take('sign-in|' . Throttle::address() . '|' . $account, 10, 900);
+        // and across logins, against guessing one password on many accounts
+        $wide = Throttle::take('sign-in|' . Throttle::address(), 100, 900);
         // dummy hash at the current cost: same response time for unknown accounts
         $dummy = sprintf('$2y$%02d$usesomesillystringforsalt$', PHP_VERSION_ID >= 80400 ? 12 : 10);
         if (!password_verify($password, $row['password_hash'] ?? $dummy) || $row === null) {
@@ -71,9 +73,7 @@ final class AccountController
         $password = $request->secret('password');
         [$photoError, $photo] = Uploads::inspect('avatar', ['jpg', 'png', 'gif']);
         // the form reports taken addresses, so limit how many can be tried
-        if ($request->checkOnly()) {
-            Throttle::take('register-check|' . Throttle::address(), 60, 3600);
-        }
+        Throttle::take('register-check|' . Throttle::address(), 60, 3600);
         // unactivated for a day: the email can be reused
         $old = Database::one(
             'SELECT id, photo, state, created_at < NOW() - INTERVAL 1 DAY AS stale FROM members WHERE email = ?',
@@ -174,11 +174,17 @@ final class AccountController
         }
         // the row lock lets only one of two requests with the same link through
         $result = Database::transaction(static function () use ($token, $hash): int|string|null {
+            $digest = hash('sha256', $token);
+            // the member row is locked first, in the same order as when a link is sent
+            $owner = Database::one('SELECT member_id FROM password_resets WHERE token_digest = ?', [$digest]);
+            if ($owner === null
+                || Database::one("SELECT id FROM members WHERE id = ? AND state = 'active' FOR UPDATE", [$owner['member_id']]) === null) {
+                return null;
+            }
+            // read again under the lock: the link may have been used or replaced meanwhile
             $row = Database::one(
-                "SELECT r.member_id, r.expires_at <= NOW() AS expired FROM password_resets r
-                   JOIN members m ON m.id = r.member_id AND m.state = 'active'
-                  WHERE r.token_digest = ? FOR UPDATE",
-                [hash('sha256', $token)],
+                'SELECT member_id, expires_at <= NOW() AS expired FROM password_resets WHERE token_digest = ? FOR UPDATE',
+                [$digest],
             );
             if ($row === null) {
                 return null;

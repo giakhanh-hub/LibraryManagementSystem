@@ -97,6 +97,7 @@ final class MemberController
         }
         if ($password !== '') {
             $row['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+            $row['password_requested_at'] = null;
         }
         $stored = $photo === null ? null : Uploads::store('avatar', $photo);
         if ($stored !== null) {

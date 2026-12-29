@@ -12,6 +12,7 @@ final class Page
         $page = max(1, min(Request::positive($_GET['page'] ?? null) ?? 1, max(1, (int) ceil($total / $limit))));
         $offset = ($page - 1) * $limit;
         $items = Database::all("SELECT $select $from ORDER BY $order LIMIT $limit OFFSET $offset", $values);
-        return ['items' => array_map($shape, $items), 'total' => $total, 'page' => $page, 'limit' => $limit];
+        return ['items' => array_map($shape, $items), 'total' => $total, 'page' => $page, 'limit' => $limit,
+            'total_pages' => max(1, (int) ceil($total / $limit))];
     }
 }
