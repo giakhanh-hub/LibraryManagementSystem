@@ -451,6 +451,57 @@ describe('librarian', () => {
     assert.match(page.url(), /#\/sach\?q=MySQL$/)
   })
 
+  test('neither lends twice nor drops books when an answer is lost', async () => {
+    const [one, other, third] = db(`SELECT id, member_code FROM members m WHERE state = 'active' AND member_code IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.member_id = m.id AND l.returned_on IS NULL) ORDER BY id DESC LIMIT 3`)
+    const lent = reader => value('SELECT COUNT(*) AS n FROM loans WHERE member_id = ? AND returned_on IS NULL', [reader.id])
+    const pick = async (reader, copy) => {
+      await scan(reader.member_code)
+      await see(`${reader.member_code} ·`)
+      await scan(copy)
+      await see('Sách đang chọn (1)')
+    }
+    const lend = () => button('Cho mượn 1 cuốn').click()
+    // the server saves the loan, the browser never hears about it
+    const lendAndLoseAnswer = async () => {
+      await page.route('**/api/loans', async route => {
+        await route.fetch()
+        await route.abort()
+      }, { times: 1 })
+      await lend()
+      await page.locator('main .alert-error').first().waitFor()
+    }
+
+    await goto('/muon-sach')
+    await pick(third, freeCopy(72))
+    await lendAndLoseAnswer()
+    await lend()
+    await page.locator('.slip').waitFor()
+    assert.equal(lent(third), 1, 'the same slip sent again lends once')
+    await button('Lượt mượn mới').click()
+
+    await pick(one, freeCopy(70))
+    await lendAndLoseAnswer()
+    assert.equal(lent(one), 1)
+    await pick(other, freeCopy(71))
+    await lend()
+    await page.locator('.slip').waitFor()
+    assert.equal(lent(other), 1, 'the second reader got the book the screen says was lent')
+    db('DELETE FROM loans WHERE member_id IN (?, ?, ?) AND returned_on IS NULL', [one.id, other.id, third.id])
+  })
+
+  test('keeps the date fields when the dashboard refuses a range', async () => {
+    const refusal = 'Ngày bắt đầu không được sau ngày kết thúc.'
+    await goto('/')
+    await fill({ from: '2030-01-02', to: '2030-01-01' })
+    await button('Xem').click()
+    await see(refusal)
+    await see('Cần xử lý')
+    await fill({ from: '2030-01-01' })
+    await button('Xem').click()
+    await page.getByText(refusal).waitFor({ state: 'detached' })
+  })
+
   test('signs out', async () => {
     await page.locator('.account-button').click()
     await button('Đăng xuất').click()

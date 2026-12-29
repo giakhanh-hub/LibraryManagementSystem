@@ -20,7 +20,7 @@ const busy = ref(false)
 const search = ref('')
 const matches = ref([])
 const scanner = ref(null)
-let requestId = crypto.randomUUID()
+let sent = { content: '', id: '' }
 let serial = 0
 let timer
 
@@ -92,11 +92,12 @@ async function save() {
   errors.value = {}
   message.value = ''
   try {
-    // the same id is sent again if the first answer got lost, so nothing is lent twice
-    slip.value = await request('/api/loans', {
-      method: 'POST',
-      body: { member_id: member.value.id, copy_ids: basket.value.map(c => c.id), due_on: dueOn.value, note: note.value, request_id: requestId },
-    })
+    const body = { member_id: member.value.id, copy_ids: basket.value.map(c => c.id), due_on: dueOn.value, note: note.value }
+    // an identical resend keeps its id, so a lost answer never lends twice;
+    // a changed slip needs a new one, or the server answers with the old slip
+    const content = JSON.stringify(body)
+    if (content !== sent.content) sent = { content, id: crypto.randomUUID() }
+    slip.value = await request('/api/loans', { method: 'POST', body: { ...body, request_id: sent.id } })
   } catch (failure) {
     errors.value = failure.errors ?? {}
     message.value = failure.message
@@ -112,7 +113,7 @@ function restart() {
   slip.value = null
   errors.value = {}
   message.value = ''
-  requestId = crypto.randomUUID()
+  sent = { content: '', id: '' }
 }
 const print = () => window.print()
 

@@ -33,7 +33,8 @@ const share = (value, list, key) => `${Math.round((100 * value) / Math.max(1, ..
 </script>
 
 <template>
-  <StateBlock :loading="loading" :error="error" @retry="load">
+  <!-- once there are figures, a refused range is shown by the form so the dates stay editable -->
+  <StateBlock :loading="loading" :error="data ? '' : error" @retry="load">
     <template v-if="data">
       <div class="today">
         <section>
@@ -81,6 +82,7 @@ const share = (value, list, key) => `${Math.round((100 * value) / Math.max(1, ..
         <button type="button" class="btn" @click="preset(30)">30 ngày</button>
         <button type="button" class="btn" @click="preset(365)">12 tháng</button>
       </form>
+      <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
       <dl class="figures">
         <div><dt>Lượt mượn</dt><dd>{{ data.loans }}</dd></div>
         <div><dt>Lượt trả</dt><dd>{{ data.returns }}</dd></div>
