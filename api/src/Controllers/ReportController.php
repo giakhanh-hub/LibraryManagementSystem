@@ -67,8 +67,6 @@ final class ReportController
             }
         }
 
-        $counted = 'SELECT b.id, b.title AS name, COUNT(l.id) AS loans FROM books b
-            LEFT JOIN loans l ON l.book_id = b.id AND l.lent_on BETWEEN ? AND ?';
         $late = Database::all(
             'SELECT ' . LoanBook::columns() . ' ' . LoanBook::from()
             . ' WHERE l.returned_on IS NULL AND l.due_on < ? ORDER BY l.due_on, l.id LIMIT 5',
@@ -78,10 +76,15 @@ final class ReportController
             + $now + $period + [
                 'late_rate' => $period['returns'] > 0 ? round(100 * $period['late_returns'] / $period['returns'], 1) : null,
                 'series' => array_values($series),
-                'top_books' => Database::all("$counted GROUP BY b.id HAVING loans > 0 ORDER BY loans DESC, b.title LIMIT 8", [$from, $to]),
+                'top_books' => Database::all(
+                    'SELECT b.id, b.title AS name, COUNT(*) AS loans FROM loans l JOIN books b ON b.id = l.book_id
+                      WHERE l.lent_on BETWEEN ? AND ? GROUP BY b.id ORDER BY loans DESC, b.title LIMIT 8', [$from, $to]),
+                // count the period's loans once, then attach them to every title in circulation
                 'idle_books' => Database::all(
-                    "$counted WHERE EXISTS (SELECT 1 FROM book_copies x WHERE x.book_id = b.id AND x.service = 'in_service')
-                     GROUP BY b.id ORDER BY loans, b.title LIMIT 8", [$from, $to]),
+                    "SELECT b.id, b.title AS name, COALESCE(n.loans, 0) AS loans FROM books b
+                       LEFT JOIN (SELECT book_id, COUNT(*) AS loans FROM loans WHERE lent_on BETWEEN ? AND ? GROUP BY book_id) n ON n.book_id = b.id
+                      WHERE EXISTS (SELECT 1 FROM book_copies x WHERE x.book_id = b.id AND x.service = 'in_service')
+                      ORDER BY loans, b.title LIMIT 8", [$from, $to]),
                 'categories' => Database::all(
                     'SELECT c.title AS name, COUNT(l.id) AS loans FROM categories c
                        JOIN books b ON b.category_id = c.id JOIN loans l ON l.book_id = b.id AND l.lent_on BETWEEN ? AND ?
