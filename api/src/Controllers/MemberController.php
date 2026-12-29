@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Library\Controllers;
 
+use Library\Config;
 use Library\Database;
 use Library\HttpError;
 use Library\Mailer;
@@ -74,7 +75,7 @@ final class MemberController
         $type = $request->text('type');
         $code = $request->text('member_code');
         $email = $request->text('email');
-        $password = (string) ($request->raw('password') ?? '');
+        $password = $request->secret('password');
         $about = $request->text('description');
         [$photoError, $photo] = Uploads::inspect('avatar', ['jpg', 'png', 'gif'], $current === null);
         $taken = static fn (string $column, string $value): bool =>
@@ -106,6 +107,10 @@ final class MemberController
                 $id = Database::insert('members', $row + ['state' => 'active']);
             } else {
                 Database::update('members', $id, $row);
+                // a link sent before this change may no longer be meant for the account
+                if ($password !== '' || $email !== $current['email']) {
+                    Database::run('DELETE FROM password_resets WHERE member_id = ?', [$id]);
+                }
             }
         } catch (Throwable $error) {
             Uploads::delete('avatar', $stored);
@@ -131,7 +136,10 @@ final class MemberController
 
     public static function lock(Request $request, array $staff, int $id): array
     {
-        return [200, self::move($id, 'active', 'locked', 'Chỉ khóa được tài khoản đang hoạt động.'), 'Đã khóa tài khoản.'];
+        $member = self::move($id, 'active', 'locked', 'Chỉ khóa được tài khoản đang hoạt động.');
+        // unlocking later must not bring an old link back to life
+        Database::run('DELETE FROM password_resets WHERE member_id = ?', [$id]);
+        return [200, $member, 'Đã khóa tài khoản.'];
     }
 
     public static function unlock(Request $request, array $staff, int $id): array
@@ -139,40 +147,36 @@ final class MemberController
         return [200, self::move($id, 'locked', 'active', 'Tài khoản này không bị khóa.'), 'Đã mở khóa tài khoản.'];
     }
 
-    // no 0/O/1/l in the alphabet
-    private static function newPassword(): string
-    {
-        $sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789'];
-        $pool = implode('', $sets);
-        do {
-            $password = '';
-            for ($i = 0; $i < 10; $i++) {
-                $password .= $pool[random_int(0, strlen($pool) - 1)];
-            }
-        } while (!preg_match('/[A-Z]/', $password) || !preg_match('/[a-z]/', $password) || !preg_match('/\d/', $password));
-        return $password;
-    }
-
-    // rolled back if the mail fails
+    /** Mails a single-use link; the reader chooses the password. Rolled back if the mail fails. */
     public static function resetPassword(Request $request, array $staff, int $id): array
     {
         Database::transaction(static function () use ($id): void {
-            $row = Database::one('SELECT email, full_name, password_requested_at FROM members WHERE id = ? FOR UPDATE', [$id])
+            $row = Database::one('SELECT email, full_name, state, password_requested_at FROM members WHERE id = ? FOR UPDATE', [$id])
                 ?? throw new HttpError(404, 'Không tìm thấy tài khoản.');
             if ($row['password_requested_at'] === null) {
                 throw new HttpError(409, 'Tài khoản này không chờ cấp lại mật khẩu.');
             }
-            $password = self::newPassword();
-            Database::update('members', $id, ['password_hash' => password_hash($password, PASSWORD_DEFAULT), 'password_requested_at' => null]);
+            if ($row['state'] !== 'active') {
+                throw new HttpError(409, 'Chỉ gửi được cho tài khoản đang hoạt động.');
+            }
+            $token = bin2hex(random_bytes(32));
+            // one link per account: a new one replaces the last
+            Database::run(
+                'REPLACE INTO password_resets (member_id, token_digest, expires_at) VALUES (?, ?, NOW() + INTERVAL 1 HOUR)',
+                [$id, hash('sha256', $token)],
+            );
+            Database::run('UPDATE members SET password_requested_at = NULL WHERE id = ?', [$id]);
+            // after "#", so the token never reaches a server log or a referrer
+            $link = rtrim(Config::get('APP_URL', 'http://localhost:5173'), '/') . "/#/dat-lai-mat-khau?token=$token";
             try {
-                Mailer::send($row['email'], 'Mật khẩu thư viện mới',
-                    "Chào {$row['full_name']},\n\nMật khẩu mới: $password\n\nHãy đổi mật khẩu sau khi đăng nhập.\n");
+                Mailer::send($row['email'], 'Đặt lại mật khẩu thư viện',
+                    "Chào {$row['full_name']},\n\nMở liên kết sau trong 1 giờ để đặt mật khẩu mới:\n$link\n\nLiên kết chỉ dùng được một lần. Nếu bạn không yêu cầu, hãy bỏ qua thư này.\n");
             } catch (Throwable $error) {
                 error_log((string) $error);
-                throw new HttpError(502, 'Chưa gửi được thư nên mật khẩu được giữ nguyên. Hãy thử lại.');
+                throw new HttpError(502, 'Chưa gửi được thư. Hãy thử lại.');
             }
         });
-        return [200, self::find($id), 'Đã gửi mật khẩu mới qua email.'];
+        return [200, self::find($id), 'Đã gửi liên kết đặt lại mật khẩu qua email.'];
     }
 
     public static function delete(Request $request, array $staff, int $id): array

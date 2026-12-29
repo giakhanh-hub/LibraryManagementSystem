@@ -243,7 +243,7 @@ describe('member accounts', () => {
     assert.equal((await admin.post(`/api/members/${id}/unlock`)).status, 409)
   })
 
-  test('forgotten password: request, mail failure, then reset', async () => {
+  test('forgotten password: request, mail failure, then a single-use link', async () => {
     const visitor = client(base)
     const known = await visitor.post('/api/password-requests', { email: value.email })
     const unknown = await visitor.post('/api/password-requests', { email: 'khong.co@example.com' })
@@ -252,7 +252,8 @@ describe('member accounts', () => {
     for (let i = 0; i < 3; i++) await visitor.post('/api/password-requests', { email: value.email })
     assert.equal((await visitor.post('/api/password-requests', { email: value.email })).status, 429)
 
-    const state = () => db('SELECT password_hash, password_requested_at FROM members WHERE id = ?', [id])[0]
+    const state = () => db(`SELECT password_hash, password_requested_at,
+      (SELECT COUNT(*) FROM password_resets r WHERE r.member_id = members.id) AS links FROM members WHERE id = ?`, [id])[0]
     const before = state()
     assert.ok(before.password_requested_at)
     mail.state.fail = true
@@ -264,9 +265,10 @@ describe('member accounts', () => {
     assert.equal(done.status, 200, done.text)
     const sent = mail.messages.at(-1)
     assert.equal(sent.to, value.email)
-    const password = sent.body.match(/Mật khẩu mới: (\S+)/)[1]
-    assert.match(password, /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)[A-Za-z0-9]{10}$/)
-    assert.ok(!done.text.includes(password))
+    const token = sent.body.match(/token=([a-f0-9]{64})/)[1]
+    assert.ok(!done.text.includes(token))
+    const password = 'Matkhau-dat-lai-4'
+    assert.equal((await visitor.post('/api/password-resets', { token, password, password_confirm: password })).status, 200)
     await signedIn(value.email, password)
     assert.equal((await admin.post(`/api/members/${id}/reset-password`)).status, 409)
   })
@@ -295,7 +297,7 @@ describe('registration and activation', () => {
     assert.equal(created.status, 201, created.text)
     const row = db(`SELECT state, member_type, member_code, password_hash, activation_digest,
       TIMESTAMPDIFF(HOUR, created_at, activation_expires_at) AS hours FROM members WHERE email = ?`, [value.email])[0]
-    assert.deepEqual([row.state, row.member_type, row.member_code, row.hours], ['pending', 'teacher', null, 24])
+    assert.deepEqual([row.state, row.member_type, row.member_code, row.hours], ['pending', 'student', null, 24])
     assert.notEqual(row.password_hash, value.password)
     const link = token()
     assert.notEqual(row.activation_digest, link, 'only a digest of the token is stored')

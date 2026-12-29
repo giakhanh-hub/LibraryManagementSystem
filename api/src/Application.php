@@ -17,6 +17,8 @@ final class Application
     {
         ini_set('display_errors', '0');
         header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: same-origin');
         $path = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
         $method = $_SERVER['REQUEST_METHOD'];
         try {
@@ -97,6 +99,7 @@ final class Application
             ['DELETE', 'session', null, [Account::class, 'signOut']],
             ['POST', 'register', null, [Account::class, 'register']],
             ['POST', 'password-requests', null, [Account::class, 'requestPassword']],
+            ['POST', 'password-resets', null, [Account::class, 'resetPassword']],
             ['GET', 'profile', $member, [Account::class, 'profile']],
             ['POST', 'profile', $member, [Account::class, 'saveProfile']],
             ['POST', 'profile/password', $member, [Account::class, 'changePassword']],

@@ -27,6 +27,9 @@ try {
         }
         return array_column($rows, 'photo');
     });
+    // old sign-in attempts and unused password links
+    Database::run('DELETE FROM throttle WHERE at < NOW() - INTERVAL 7 DAY');
+    Database::run('DELETE FROM password_resets WHERE expires_at < NOW()');
     foreach ($photos as $photo) {
         Uploads::delete('avatar', $photo);
     }

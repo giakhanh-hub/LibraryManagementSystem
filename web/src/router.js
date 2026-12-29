@@ -13,6 +13,7 @@ const routes = [
   screen('/dang-ky', 'register', 'RegisterPage', 'Đăng ký tài khoản', 'guest'),
   screen('/quen-mat-khau', 'forgot', 'ForgotPage', 'Quên mật khẩu', 'guest'),
   screen('/kich-hoat', 'activate', 'ActivatePage', 'Kích hoạt tài khoản'),
+  screen('/dat-lai-mat-khau', 'reset', 'ResetPage', 'Đặt lại mật khẩu'),
   screen('/tra-cuu', 'catalog', 'CatalogPage', 'Tra cứu sách'),
   screen('/the-loai', 'categories', 'CategoryListPage', 'Thể loại', 'admin'),
   screen('/the-loai/them', 'category-new', 'CategoryFormPage', 'Thêm thể loại', 'admin'),

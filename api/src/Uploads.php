@@ -31,6 +31,11 @@ final class Uploads
         if (!in_array($extension, $extensions, true) || $detected === null || !in_array($detected, $extensions, true)) {
             return [$message, null];
         }
+        // the header must decode as an image of a sensible size
+        $size = @getimagesize($file['tmp_name']);
+        if ($size === false || $size[0] < 1 || $size[1] < 1 || $size[0] > 8000 || $size[1] > 8000) {
+            return [$message, null];
+        }
         return [null, ['tmp' => $file['tmp_name'], 'extension' => $detected]];
     }
 
