@@ -83,7 +83,7 @@ final class MemberController
         $type = $request->text('type');
         $code = $request->text('member_code');
         $email = $request->text('email');
-        $password = (string) ($request->raw('password') ?? '');
+        $password = $request->secret('password');
         $about = $request->text('description');
         [$photoError, $photo] = Uploads::inspect('avatar', ['jpg', 'png', 'gif'], $current === null);
         $taken = static fn (string $column, string $value): bool =>

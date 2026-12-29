@@ -113,7 +113,8 @@ final class CopyController
     {
         $copy = Inventory::find($id);
         $service = $request->text('service');
-        $condition = $request->text('condition') ?: $copy['condition'];
+        $chosen = $request->text('condition');
+        $condition = $chosen ?: $copy['condition'];
         $reason = $request->text('reason');
         HttpError::check([
             'service' => in_array($service, Inventory::SERVICES, true) ? null : 'Hãy chọn trạng thái.',
@@ -121,10 +122,15 @@ final class CopyController
                 : ($condition === 'damaged' && $service === 'in_service' ? 'Bản hư hỏng chưa thể đưa ra lưu thông.' : null),
             'reason' => $service === 'in_service' ? Text::max($reason, 500) : Text::required($reason, 500, 'lý do'),
         ]);
-        Database::transaction(static function () use ($copy, $id, $service, $condition, $reason, $staff): void {
+        Database::transaction(static function () use ($copy, $id, $service, $chosen, $reason, $staff): void {
             Database::lockBook($copy['book_id']);
             if (Database::one('SELECT id FROM loans WHERE open_copy = ?', [$id]) !== null) {
                 throw new HttpError(409, 'Bản này đang được mượn. Hãy ghi nhận ở màn hình trả sách.');
+            }
+            // read again: a return may have changed the condition while we waited
+            $condition = $chosen ?: Inventory::find($id)['condition'];
+            if ($condition === 'damaged' && $service === 'in_service') {
+                throw new HttpError(409, 'Bản hư hỏng chưa thể đưa ra lưu thông.');
             }
             if ($service !== 'in_service') {
                 Holds::requeue($id);

@@ -31,6 +31,13 @@ final class Request
         return is_scalar($value) ? trim((string) $value) : '';
     }
 
+    /** Passwords are taken as typed, never trimmed or cast. */
+    public function secret(string $key): string
+    {
+        $value = $this->body[$key] ?? '';
+        return is_string($value) ? $value : '';
+    }
+
     public function query(string $key, int $limit = 100): string
     {
         $value = $_GET[$key] ?? '';

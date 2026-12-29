@@ -106,9 +106,18 @@ final class Application
     private function routes(): Router
     {
         $router = new Router();
+        foreach (self::table() as $route) {
+            $router->add(...$route);
+        }
+        return $router;
+    }
+
+    /** Every API route with the role it needs; the tests walk this list. */
+    public static function table(): array
+    {
         $staff = 'admin';
         $member = 'user';
-        foreach ([
+        return [
             ['GET', 'session', null, [Account::class, 'current']],
             ['POST', 'session', null, [Account::class, 'signIn']],
             ['DELETE', 'session', null, [Account::class, 'signOut']],
@@ -177,9 +186,6 @@ final class Application
             ['POST', 'loans/{id}/renew', $staff, [Loans::class, 'renew']],
             ['GET', 'my-loans', $member, [Loans::class, 'mine']],
             ['POST', 'my-loans/{id}/renew', $member, [Loans::class, 'renewMine']],
-        ] as $route) {
-            $router->add(...$route);
-        }
-        return $router;
+        ];
     }
 }

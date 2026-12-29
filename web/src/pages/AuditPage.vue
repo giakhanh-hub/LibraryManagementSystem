@@ -6,7 +6,7 @@ import { useList } from '../lib/useList'
 
 const { filters, data, loading, error, reload, search, setPage } = useList('/api/audit', { q: '', action: '', from: '', to: '' })
 
-const GROUPS = { session: 'Đăng nhập', book: 'Sách', copy: 'Bản sao', category: 'Thể loại', member: 'Tài khoản', loan: 'Mượn trả', reservation: 'Đặt trước', policy: 'Quy định', report: 'Xuất báo cáo' }
+const GROUPS = { session: 'Đăng nhập', book: 'Sách', copy: 'Bản sao', category: 'Thể loại', member: 'Tài khoản', loan: 'Mượn trả', reservation: 'Đặt trước', policy: 'Quy định', report: 'Xuất báo cáo', account: 'Mật khẩu', staff: 'Thủ thư' }
 const ACTIONS = {
   'session.sign_in': 'Đăng nhập', 'book.create': 'Thêm sách', 'book.update': 'Sửa sách', 'book.delete': 'Xóa sách',
   'copy.create': 'Thêm bản sao', 'copy.update': 'Sửa bản sao', 'copy.status': 'Đổi tình trạng bản sao',
@@ -16,6 +16,7 @@ const ACTIONS = {
   'loan.create': 'Cho mượn', 'loan.return': 'Nhận trả', 'loan.renew': 'Gia hạn',
   'reservation.create': 'Đặt trước', 'reservation.cancel': 'Hủy đặt trước', 'reservation.expire': 'Đặt trước hết hạn',
   'policy.update': 'Đổi quy định', 'report.export': 'Xuất báo cáo',
+  'account.password_change': 'Đổi mật khẩu', 'staff.password': 'Đặt mật khẩu thủ thư',
 }
 const actor = row => row.actor_name ?? (row.actor_type === 'system' ? 'Hệ thống' : 'Khách')
 </script>

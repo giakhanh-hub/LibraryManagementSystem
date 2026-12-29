@@ -13,6 +13,7 @@ use Library\Session;
 use Library\Text;
 use Library\Throttle;
 use Library\Uploads;
+use PDOException;
 use Throwable;
 
 final class AccountController
@@ -26,27 +27,26 @@ final class AccountController
     public static function signIn(Request $request): array
     {
         $login = $request->text('login');
-        $password = (string) ($request->raw('password') ?? '');
+        $password = $request->secret('password');
         HttpError::check([
             'login' => $login === '' ? 'Chưa nhập email hoặc mã đăng nhập.' : null,
             'password' => $password === '' ? 'Chưa nhập mật khẩu.' : null,
         ]);
-        $bucket = 'sign-in|' . Throttle::address() . '|' . mb_strtolower($login);
-        Throttle::check($bucket, 10, 900);
+        $attempt = Throttle::take('sign-in|' . Throttle::address() . '|' . mb_strtolower($login), 10, 900);
         // and across logins, against guessing one password on many accounts
-        $wide = 'sign-in|' . Throttle::address();
-        Throttle::check($wide, 100, 900);
+        $wide = Throttle::take('sign-in|' . Throttle::address(), 100, 900);
         $staff = !str_contains($login, '@');
         $row = $staff
             ? Database::one('SELECT id, password_hash FROM staff WHERE username = ?', [$login])
             : Database::one('SELECT id, password_hash, state FROM members WHERE email = ?', [$login]);
-        // dummy hash: same response time for unknown accounts
-        if (!password_verify($password, $row['password_hash'] ?? '$2y$10$usesomesillystringforsalt$') || $row === null) {
-            Throttle::hit($bucket);
-            Throttle::hit($wide);
+        // dummy hash at the current cost: same response time for unknown accounts
+        $dummy = sprintf('$2y$%02d$usesomesillystringforsalt$', PHP_VERSION_ID >= 80400 ? 12 : 10);
+        if (!password_verify($password, $row['password_hash'] ?? $dummy) || $row === null) {
             Audit::record('session.sign_in', null, null, ['login' => mb_substr($login, 0, 100)], 'denied');
             throw new HttpError(401, 'Thông tin đăng nhập không đúng.');
         }
+        // only failures count against the limit
+        Throttle::release($attempt, $wide);
         if (!$staff) {
             if ($row['state'] === 'pending') {
                 throw new HttpError(403, 'Tài khoản chưa được kích hoạt. Hãy mở thư kích hoạt.');
@@ -56,7 +56,7 @@ final class AccountController
             }
             Database::run('UPDATE members SET last_login_at = NOW() WHERE id = ?', [$row['id']]);
         }
-        Session::signIn($staff ? 'admin' : 'user', $row['id']);
+        Session::signIn($staff ? 'admin' : 'user', $row['id'], $row['password_hash']);
         Audit::actor(Session::user());
         Audit::record('session.sign_in');
         return [200, Session::snapshot(), 'Đã đăng nhập.'];
@@ -72,8 +72,12 @@ final class AccountController
     {
         $email = $request->text('email');
         $name = $request->text('name');
-        $password = (string) ($request->raw('password') ?? '');
+        $password = $request->secret('password');
         [$photoError, $photo] = Uploads::inspect('avatar', ['jpg', 'png', 'gif']);
+        // the form reports taken addresses, so limit how many can be tried
+        if ($request->checkOnly()) {
+            Throttle::take('register-check|' . Throttle::address(), 60, 3600);
+        }
         // unactivated for a day: the email can be reused
         $old = Database::one(
             'SELECT id, photo, state, created_at < NOW() - INTERVAL 1 DAY AS stale FROM members WHERE email = ?',
@@ -91,9 +95,7 @@ final class AccountController
             return [200, ['email' => $email, 'name' => $name]];
         }
 
-        $bucket = 'register|' . Throttle::address();
-        Throttle::check($bucket, 20, 3600);
-        Throttle::hit($bucket);
+        Throttle::take('register|' . Throttle::address(), 20, 3600);
         $token = bin2hex(random_bytes(32));
         $stored = $photo === null ? null : Uploads::store('avatar', $photo);
         try {
@@ -112,6 +114,10 @@ final class AccountController
             });
         } catch (Throwable $error) {
             Uploads::delete('avatar', $stored);
+            // the same address registered a moment ago
+            if ($error instanceof PDOException && $error->getCode() === '23000') {
+                throw new HttpError(422, 'Email này đã có tài khoản.', ['email' => 'Email này đã có tài khoản.']);
+            }
             error_log((string) $error);
             throw new HttpError(502, 'Chưa gửi được thư kích hoạt nên tài khoản chưa được tạo. Hãy thử lại.');
         }
@@ -149,9 +155,7 @@ final class AccountController
         }
         $email = $request->text('email');
         HttpError::check(['email' => Text::email($email)]);
-        $bucket = 'password-request|' . Throttle::address();
-        Throttle::check($bucket, 20, 3600);
-        Throttle::hit($bucket);
+        Throttle::take('password-request|' . Throttle::address(), 20, 3600);
         $_SESSION['password_requests'] = [...$recent, time()];
         Database::run("UPDATE members SET password_requested_at = NOW() WHERE email = ? AND state = 'active'", [$email]);
         return [200, null, 'Đã ghi nhận yêu cầu.'];
@@ -189,16 +193,24 @@ final class AccountController
 
     public static function changePassword(Request $request, array $member): array
     {
-        $current = (string) ($request->raw('current_password') ?? '');
-        $password = (string) ($request->raw('password') ?? '');
+        $current = $request->secret('current_password');
+        $password = $request->secret('password');
         $hash = (string) Database::value('SELECT password_hash FROM members WHERE id = ?', [$member['id']]);
+        // a borrowed session must not be a way to guess the password
+        $attempt = Throttle::take("password-change|{$member['id']}", 10, 900);
+        $matches = password_verify($current, $hash);
+        if ($matches) {
+            Throttle::release($attempt);
+        }
         HttpError::check([
-            'current_password' => password_verify($current, $hash) ? null : 'Mật khẩu hiện tại không đúng.',
+            'current_password' => $matches ? null : 'Mật khẩu hiện tại không đúng.',
             'password' => Text::password($password) ?? ($password === $current ? 'Hãy chọn mật khẩu khác mật khẩu đang dùng.' : null),
             'password_confirm' => $request->raw('password_confirm') === $password ? null : 'Hai mật khẩu chưa khớp.',
         ]);
-        Database::update('members', $member['id'], ['password_hash' => password_hash($password, PASSWORD_DEFAULT)]);
-        session_regenerate_id(true);
-        return [200, null, 'Đã đổi mật khẩu.'];
+        $new = password_hash($password, PASSWORD_DEFAULT);
+        Database::update('members', $member['id'], ['password_hash' => $new]);
+        Session::passwordChanged($new);
+        Audit::record('account.password_change', 'member', $member['id']);
+        return [200, null, 'Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.'];
     }
 }
