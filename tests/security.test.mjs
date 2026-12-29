@@ -68,6 +68,12 @@ describe('every route', () => {
     }
   })
 
+  test('answers health checks without starting a session', async () => {
+    const answer = await fetch(`${base}/health`)
+    assert.equal(answer.status, 200)
+    assert.equal(answer.headers.get('set-cookie'), null)
+  })
+
   test('refuses every change without the CSRF token', async () => {
     for (const [method, pattern] of routes.filter(([method]) => method !== 'GET')) {
       const response = await send(admin, method, url(pattern), { csrf: '' })

@@ -1,0 +1,14 @@
+# send only what the images need
+*
+!api
+!db
+!web
+!docker
+api/.env
+api/storage/logs
+api/storage/cache
+api/storage/uploads/*/*
+!api/storage/uploads/*/.gitkeep
+web/node_modules
+web/dist
+**/*.log

@@ -29,6 +29,12 @@ final class Application
                 $this->file(Uploads::path($file[1], $file[2]), $file[3]);
                 return;
             }
+            // for container and uptime checks: PHP and the database answer, no session
+            if ($method === 'GET' && $path === '/health') {
+                Database::value('SELECT 1');
+                $this->json(200, ['message' => 'ok', 'data' => null]);
+                return;
+            }
             $this->cors();
             if ($method === 'OPTIONS') {
                 http_response_code(204);
