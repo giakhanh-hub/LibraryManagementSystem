@@ -1,122 +1,93 @@
 # LibraryManagementSystem
 
-A web app for a small school library. It tracks every physical copy, keeps the lending desk fast with barcodes, queues readers for books that are out, and shows the librarian what needs attention. The interface is in Vietnamese.
+A web app for a small school library. Every physical copy is tracked, the lending desk works from barcodes, readers can queue for books that are out, and the librarian sees what needs attention. The interface is in Vietnamese.
 
-## What it solves
+![Lending desk](docs/screenshots/lend.png)
 
-A title with a quantity cannot say which book is missing, torn or promised to someone. Here each copy has its own code, shelf, condition and history, and the number available is always counted from the copies. A reader who finds every copy out can join a queue instead of asking again every week.
-
-## Features
+## What it does
 
 **At the desk**
 
-- Scan a reader card, scan the books, confirm once; print the loan slip
-- Scan a returned book to see its loan, record wear, damage or loss, and get told to set it aside when someone is waiting
-- Works with a keyboard-style scanner, typed codes, or the camera where the browser supports it
+- Scan a reader card, scan the books, confirm once, print the slip
+- Scan returned books one after another; record wear, damage or loss; get told when to set a copy aside for the next reader
+- Look up a card, a copy or a title from the top bar
+- Use a keyboard-style scanner, the camera, or type the code
 
 **Collection**
 
-- Copies with barcodes, shelf, condition, maintenance, loss, withdrawal and full history
-- Printable barcode labels and reader cards
+- Copies with barcode, shelf, condition, maintenance, loss, withdrawal and history
+- Barcode labels and reader cards on A4 label sheets or a label roll
 - Search by title, author, ISBN, keyword, shelf or copy code, with or without Vietnamese accents
 
 **Readers**
 
 - Public catalogue with availability, expected return date and similar books
-- Reservations with queue position, a 48-hour pickup window and in-app notices
-- Current loans, self-service renewal, history and suggestions based on past reading
-- Registration with email activation, password reset request, profile and avatar
+- Reservations with a queue, a 48-hour pickup window and in-app notices
+- Current loans, renewal, history and [suggestions](docs/recommendations.md) based on past reading
 
 **Oversight**
 
-- Dashboard over any date range: loans and returns, late rate, demand, idle titles
-- CSV and XLSX reports
-- Activity log of sign-ins and every change to books, loans, accounts and rules
+- Dashboard over any date range, CSV and XLSX reports, an activity log
 - Lending rules editable in the app (defaults: students 5 books for 14 days, teachers 10 for 30, one renewal of 7 days)
 
-**Safety**
-
-- Role checks on every endpoint, CSRF tokens, prepared statements, validated uploads, sign-in rate limits
-- Transactions and row locks so one copy cannot be lent twice, and repeated submits do not create a second loan
+One copy cannot be lent twice: the desk locks what it changes and the database enforces it. Changing a password signs the account out elsewhere.
 
 ## Screenshots
 
-| Dashboard | Lending desk |
+| Dashboard | Return with a reader waiting |
 | --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Lending desk](docs/screenshots/lend.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Return](docs/screenshots/return.png) |
 
-| Return with a reader waiting | Book details and reservation |
+| Book details | Reader home |
 | --- | --- |
-| ![Return](docs/screenshots/return.png) | ![Catalogue](docs/screenshots/catalog.png) |
+| ![Book details](docs/screenshots/catalog.png) | ![Reader home](docs/screenshots/reader-home.png) |
 
-| Reader home | On a phone |
-| --- | --- |
-| ![Reader home](docs/screenshots/reader-home.png) | <img src="docs/screenshots/reader-mobile.png" alt="Reader's loans on a phone" width="260"> |
+<img src="docs/screenshots/reader-mobile.png" alt="Reader's loans on a phone" width="260">
 
-## Tech stack
+## Run it
 
-- Vue 3, Vue Router, Vite
-- PHP JSON API with a single front controller and PDO, no framework and no Composer packages
-- MariaDB
-- Node test runner and Playwright
+With Docker:
 
-Tested with PHP 8.0 and 8.6, Node.js 24 and 26, and MariaDB 10.4.
+```sh
+cp .env.example .env    # set DB_PASSWORD; for demo data also SEED_DEMO=1 and DEMO_PASSWORD
+docker compose up -d --build --wait
+```
 
-## Project layout
+Open <http://localhost:8080>.
 
-| Path | Contents |
-| --- | --- |
-| `api/public` | the only directory a web server should expose |
-| `api/src` | routing, sessions, controllers and the lending rules |
-| `api/storage` | uploaded images, logs and cache |
-| `db` | schema, migrations, installer and demo data |
-| `web` | the Vue client |
-| `tests` | rule, HTTP, upgrade and browser tests |
-| `docs` | [running the library](docs/operations.md), [dashboard figures](docs/metrics.md), [suggestions](docs/recommendations.md) |
+Without Docker you need PHP 8.0 or later (`pdo_mysql`, `mbstring`, `fileinfo`, `openssl`), Node.js 20 or later and MariaDB.
 
-## Getting started
+```sh
+cp api/.env.example api/.env    # set the database connection and DEMO_PASSWORD
+php db/install.php
+php -S 127.0.0.1:8000 -t api/public api/public/index.php
+```
 
-You need PHP 8.0 or later (with `pdo_mysql`, `mbstring`, `fileinfo` and `openssl`), Node.js 20 or later and a running MariaDB server.
+In a second terminal, then open <http://localhost:5173>:
 
-1. Copy `api/.env.example` to `api/.env`. Set the database connection and a `DEMO_PASSWORD` of at least 8 characters.
+```sh
+npm ci --prefix web
+npm run dev --prefix web
+```
 
-2. Create the database with demo data:
+Demo accounts are `admin001` (librarian) and `minh.anh@example.com` (reader), both with your `DEMO_PASSWORD`. The demo library has about a hundred books and a year of loans. All its people, books, publishers and ISBN-like numbers are invented.
 
-   ```sh
-   php db/install.php
-   ```
+## Built with
 
-   Add `--fresh` to drop and rebuild it, or `--no-seed` for an empty library.
+Vue 3, Vue Router and Vite; a PHP JSON API using PDO, with no framework or Composer packages; MariaDB; Node's test runner and Playwright.
 
-3. Start the API:
+## Documentation
 
-   ```sh
-   php -S 127.0.0.1:8000 -t api/public api/public/index.php
-   ```
-
-4. Start the web client in a second terminal and open <http://localhost:5173>:
-
-   ```sh
-   npm ci --prefix web
-   npm run dev --prefix web
-   ```
-
-Demo accounts use your `DEMO_PASSWORD`:
-
-| Role | Sign-in |
-| --- | --- |
-| Librarian | `admin001` |
-| Reader | `minh.anh@example.com` |
-
-With `MAIL_TRANSPORT=file`, activation and password emails are written to `MAIL_DIR` (by default `api/storage/logs/mail`) instead of being sent. Use `smtp` and the `MAIL_*` settings to deliver them.
-
-The demo library has 98 books, 284 copies and about a year of loans, with overdue books, reservation queues and damaged and lost copies. All people, books, authors, publishers and ISBN-like numbers are invented, and the covers are drawings generated by `db/demo/make-covers.mjs`.
-
-To upgrade a database from an earlier version, run `php db/migrate.php --backup=library-before.sql`. Reminders and hold expiry need `php api/bin/notify.php` on a schedule. Both are described in [running the library](docs/operations.md).
+- [Installing and running](docs/operations.md): Docker, settings, upgrades, scheduled jobs, scanning
+- [Architecture](docs/architecture.md) and [database](docs/database.md)
+- [Book suggestions](docs/recommendations.md): how they work and how they were measured
+- [Performance](docs/performance.md): load test with 5,000 titles
+- [Public demo](docs/demo.md): demo mode and hosting options
+- [Dashboard figures](docs/metrics.md)
 
 ## Tests
 
-The tests create and reset their own databases (names starting with `library_`), using the connection in `api/.env`.
+The tests create their own databases (names starting with `library_`) using the connection in `api/.env`.
 
 ```sh
 npm ci --prefix web
@@ -124,14 +95,17 @@ npm exec --prefix web -- playwright install chromium
 php tests/rules.php
 node --test tests/api.test.mjs
 node --test tests/library.test.mjs
+node --test tests/security.test.mjs
 node --test tests/upgrade.test.mjs
 node --test tests/e2e.test.mjs
 ```
 
-Set `PHP_BIN` if `php` is not on your `PATH`, and `MYSQL` and `MYSQLDUMP` for the upgrade test if the client programs are not.
+Set `PHP_BIN` if `php` is not on your `PATH`, and `MYSQL` and `MYSQLDUMP` for the upgrade test if those programs are not.
 
 ## Credits and licence
 
 The idea comes from a library system first built as a team project with [DangTAnh](https://github.com/DangTAnh), [anhzxje](https://github.com/anhzxje) and others. This repository is a separate implementation with its own database design, server code and tests, and includes none of that project's source code or history.
 
-No licence has been chosen yet, so the code is not offered for reuse.
+Fonts and libraries shipped to the browser are listed with their licences in [third-party notices](web/public/third-party-notices.txt).
+
+No licence has been chosen for the project itself, so the code is not offered for reuse.
