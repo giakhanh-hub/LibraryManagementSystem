@@ -1,0 +1,12 @@
+# dependencies and builds
+node_modules/
+web/dist/
+# local configuration and data
+.env
+.env.*
+!.env.example
+.local/
+*.log
+api/storage/uploads/*/*
+!api/storage/uploads/*/.gitkeep
+api/storage/logs/

@@ -1,23 +1,145 @@
 # LibraryManagementSystem
 
-A full-stack library management system for book cataloging, reader management, and borrowing operations.
+A library management web app for a small school library: the librarian runs the catalogue, the reader accounts and the lending desk; readers search the catalogue and follow their own loans. The interface is in Vietnamese.
 
-## Current features
+## Features
 
-- Sign-in, sign-out and role-based access for librarians and readers
-- Book category management: search, paginated list, add, and delete (blocked while a category still has books)
-- Loan creation with a confirmation step, enforcing per-role borrowing limits, loan periods, overdue blocking and stock availability
-- Borrowing history by book or by reader, with search, date filtering and detail views
+**Librarian**
 
-Other parts of the system, including full book and reader management, returns and renewals, are not implemented yet.
+- Dashboard with today's figures and the longest overdue loans
+- Categories and books: search, filters, paging, create and edit with a confirmation step, cover images, delete protection
+- Members: create, edit, lock and unlock, delete, mail a password reset link on request; only the librarian sets the account type
+- Lending with stock checks and overdue blocking: students may hold 5 books for 14 days, teachers 10 for 30, and each loan can be renewed once for 7 days
+- Loan ledger with returns, renewals and overdue filters
+- Borrowing history by book or by member
 
-## Technology
+**Reader**
 
-- **Frontend:** Vue 3, Vue Router, Vite
-- **Backend:** PHP JSON API with PDO
-- **Database:** MySQL 8.4 (also tested on MariaDB 10.4)
-- **Testing:** Playwright, Node.js and PHP test scripts
+- Registration with email activation (new accounts are student accounts)
+- Password reset: ask for it, then follow the single-use link the librarian sends
+- Profile, avatar and password change
+- Public catalogue search (no sign-in needed)
+- Current loans, self-service renewal and return history
 
-## Repository status
+**Behind the scenes**
 
-This repository currently holds this overview only. The source code will be added once permission to publish it has been confirmed.
+- Role-based sessions that expire and end when the password changes, CSRF protection, rate limits on sign-in and password forms, prepared statements, validated uploads
+- Transactions and row locks so the last copy cannot be lent twice
+- A command-line job that removes accounts never activated
+
+## Screenshots
+
+| Dashboard | Loan ledger |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Loan ledger](docs/screenshots/ledger.png) |
+
+| Books | Reader on a phone |
+| --- | --- |
+| ![Books](docs/screenshots/books.png) | <img src="docs/screenshots/reader-mobile.png" alt="Reader's loans on a phone" width="260"> |
+
+## Tech stack
+
+- Vue 3, Vue Router, Vite
+- PHP JSON API with a single front controller and PDO, no framework and no Composer packages
+- MariaDB
+- Node test runner and Playwright
+
+Tested with PHP 8.0 and 8.6, Node.js 24 and 26, and MariaDB 10.4.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `api/public` | the only directory a web server should expose |
+| `api/src` | routing, sessions, controllers and the lending rules |
+| `api/storage` | uploaded images and logs |
+| `db` | schema, installer and demo data |
+| `web` | the Vue client |
+| `tests` | lending rule, HTTP and browser tests |
+
+## Getting started
+
+You need PHP 8.0 or later (with `pdo_mysql`, `mbstring`, `fileinfo` and `openssl`), Node.js 20 or later and a running MariaDB server.
+
+1. Copy `api/.env.example` to `api/.env`. Set the database connection and a `DEMO_PASSWORD` of at least 8 characters.
+
+2. Create the database with demo data:
+
+   ```sh
+   php db/install.php
+   ```
+
+   Add `--fresh` to drop and rebuild it, or `--no-seed` for an empty library.
+
+3. Start the API:
+
+   ```sh
+   php -S 127.0.0.1:8000 -t api/public api/public/index.php
+   ```
+
+4. Start the web client in a second terminal and open <http://localhost:5173>:
+
+   ```sh
+   npm ci --prefix web
+   npm run dev --prefix web
+   ```
+
+Demo accounts use your `DEMO_PASSWORD`:
+
+| Role | Sign-in |
+| --- | --- |
+| Librarian | `admin001` |
+| Reader | `minh.anh@example.com` |
+
+With `MAIL_TRANSPORT=file`, activation and reset emails are written to `MAIL_DIR` (by default `api/storage/logs/mail`) instead of being sent. Use `smtp` and the `MAIL_*` settings to deliver them.
+
+A reset link opens `APP_URL`, works once and expires after an hour. Only a hash of its token is stored. Over HTTPS set `COOKIE_SECURE=1`; sessions end after two hours without use and after twelve hours in any case.
+
+A database created before reset links existed lacks the `throttle` and `password_resets` tables: rebuild it with `php db/install.php --fresh`, or run their `CREATE TABLE` statements from `db/schema.sql`.
+
+The demo people, books, authors and publishers are fictional. The covers are drawings generated by `db/demo/make-covers.mjs`.
+
+## Hourly account cleanup
+
+Accounts still not activated a day after registration are removed by a command-line job, which also clears old sign-in attempts and expired reset links. Run it once by hand to check that it can reach the database:
+
+```sh
+php api/bin/delete-pending-accounts.php
+```
+
+It prints `deleted N accounts`, appends the result to `api/storage/logs/delete-pending-accounts.log` and exits with code 1 on failure. It can be started from any directory. The account that runs it needs write access to `api/storage`.
+
+Then schedule it every hour. On Linux, add this line with `crontab -e`, using your own paths:
+
+```cron
+0 * * * * /usr/bin/php /var/www/LibraryManagementSystem/api/bin/delete-pending-accounts.php
+```
+
+On Windows, run this once in a Command Prompt, using your own paths:
+
+```bat
+schtasks /Create /TN "Library account cleanup" /SC HOURLY /TR "C:\xampp\php\php.exe C:\LibraryManagementSystem\api\bin\delete-pending-accounts.php"
+```
+
+## Tests
+
+The tests create and reset their own databases (`library_management_system_test` and `library_management_system_rules_test`), using the connection in `api/.env`.
+
+```sh
+npm ci --prefix web
+npm exec --prefix web -- playwright install chromium
+php tests/rules.php
+node --test tests/api.test.mjs
+node --test tests/account-security.test.mjs
+node --test tests/e2e.test.mjs
+```
+
+One password reset test reads InnoDB's lock tables, so a database user other than root also needs the `PROCESS` privilege.
+
+Set `PHP_BIN` if `php` is not on your `PATH`.
+
+## Credits and licence
+
+The idea comes from a library system first built as a team project with [DangTAnh](https://github.com/DangTAnh), [anhzxje](https://github.com/anhzxje) and others. This repository is a separate implementation with its own database design, server code and tests, and includes none of that project's source code or history.
+
+No licence has been chosen yet, so the code is not offered for reuse.
