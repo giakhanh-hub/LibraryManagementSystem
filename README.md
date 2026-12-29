@@ -130,8 +130,8 @@ node --test tests/e2e.test.mjs
 
 Set `PHP_BIN` if `php` is not on your `PATH`.
 
-## Maintainer and background
+## Credits and licence
 
-Maintainer: [giakhanh-hub](https://github.com/giakhanh-hub)
+The idea comes from a library system first built as a team project with [DangTAnh](https://github.com/DangTAnh), [anhzxje](https://github.com/anhzxje) and others. This repository is a separate implementation with its own database design, server code and tests, and includes none of that project's source code or history.
 
-A library system was first built as a team project with [DangTAnh](https://github.com/DangTAnh), [anhzxje](https://github.com/anhzxje) and others. This repository is a separate implementation for the same kind of needs, with its own database design, server code and tests; it does not include that project's source code or history.
+No licence has been chosen yet, so the code is not offered for reuse.
