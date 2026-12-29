@@ -11,6 +11,8 @@ use Library\Request;
 /** Everything is computed here from our own tables; nothing leaves the server. */
 final class RecommendationController
 {
+    private const RECENT = 20;
+
     private static function catalogue(): array
     {
         $books = [];
@@ -23,6 +25,27 @@ final class RecommendationController
             $books[$row['id']] = $row;
         }
         return $books;
+    }
+
+    /** Vectors only change when the catalogue does, so they are kept on disk under its hash. */
+    private static function vectors(array $books): array
+    {
+        $folder = __DIR__ . '/../../storage/cache';
+        $file = "$folder/suggest-" . md5(serialize([Recommender::WEIGHTS, $books])) . '.bin';
+        $kept = is_file($file) ? unserialize((string) file_get_contents($file), ['allowed_classes' => false]) : null;
+        if (is_array($kept)) {
+            return $kept;
+        }
+        $vectors = Recommender::vectors($books);
+        // a cache that cannot be written only costs time
+        if (is_dir($folder) || @mkdir($folder, 0775, true)) {
+            array_map(static fn (string $old): bool => @unlink($old), glob("$folder/suggest-*.bin") ?: []);
+            $temporary = $file . '.' . bin2hex(random_bytes(4));
+            if (@file_put_contents($temporary, serialize($vectors)) !== false) {
+                @rename($temporary, $file);
+            }
+        }
+        return $vectors;
     }
 
     private static function cards(array $reasons): array
@@ -73,7 +96,7 @@ final class RecommendationController
             return [200, ['items' => []]];
         }
         $reasons = [];
-        foreach (Recommender::rank(Recommender::vectors($books), [$id], 4) as $match) {
+        foreach (Recommender::rank(self::vectors($books), [$id], 4) as $match) {
             $reasons[$match['id']] = self::reason($books[$match['id']], $books[$id]);
         }
         return [200, ['items' => self::cards($reasons)]];
@@ -82,14 +105,18 @@ final class RecommendationController
     public static function mine(Request $request, array $member): array
     {
         $books = self::catalogue();
+        // newest first; the profile uses the latest titles, but nothing already read is suggested
         $known = array_column(Database::all(
-            "SELECT book_id FROM loans WHERE member_id = ? UNION SELECT book_id FROM reservations WHERE member_id = ? AND state IN ('waiting', 'ready')",
+            "SELECT book_id, MAX(seen) AS seen FROM (
+                SELECT book_id, lent_on AS seen FROM loans WHERE member_id = ?
+                UNION ALL SELECT book_id, DATE(created_at) FROM reservations WHERE member_id = ? AND state IN ('waiting', 'ready')
+             ) h GROUP BY book_id ORDER BY seen DESC, book_id",
             [$member['id'], $member['id']],
         ), 'book_id');
         $reasons = [];
         $inCatalogue = array_values(array_filter($known, static fn (int $id): bool => isset($books[$id])));
         if ($inCatalogue !== []) {
-            foreach (Recommender::rank(Recommender::vectors($books), $inCatalogue, 6) as $match) {
+            foreach (Recommender::rank(self::vectors($books), array_slice($inCatalogue, 0, self::RECENT), 6, 0.05, $known) as $match) {
                 $reasons[$match['id']] = self::reason($books[$match['id']], $books[$match['like']]);
             }
         }

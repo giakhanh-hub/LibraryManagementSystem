@@ -39,7 +39,7 @@ const share = (value, list, key) => `${Math.round((100 * value) / Math.max(1, ..
       <dl class="figures">
         <div><dt>Đầu sách</dt><dd>{{ data.titles }}</dd><dd class="sub">{{ data.copies }} bản đang quản lý</dd></div>
         <div><dt>Còn trên kệ</dt><dd>{{ data.available }}</dd><dd class="sub">bản có thể mượn</dd></div>
-        <div><dt>Đang được mượn</dt><dd>{{ data.borrowed }}</dd><dd class="sub">{{ data.due_soon }} đến hạn trong 3 ngày</dd></div>
+        <div><dt>Đang được mượn</dt><dd>{{ data.borrowed }}</dd><dd class="sub">{{ data.due_soon }} đến hạn trong {{ data.due_soon_days }} ngày</dd></div>
         <div><dt>Quá hạn</dt><dd :class="{ 'text-danger': data.overdue }">{{ data.overdue }}</dd>
           <dd class="sub"><RouterLink :to="{ name: 'ledger', query: { status: 'overdue' } }">Xem phiếu quá hạn</RouterLink></dd></div>
         <div><dt>Hỏng, bảo trì, mất</dt><dd>{{ data.damaged_or_lost }}</dd><dd class="sub"><RouterLink :to="{ name: 'copies', query: { state: 'maintenance' } }">Bản đang bảo trì</RouterLink></dd></div>

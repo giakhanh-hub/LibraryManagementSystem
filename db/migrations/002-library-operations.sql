@@ -35,6 +35,7 @@ ALTER TABLE loans
     ADD UNIQUE KEY loans_one_open_per_copy (open_copy),
     ADD KEY loans_by_copy (copy_id),
     ADD KEY loans_open_by_due (returned_on, due_on),
+    ADD KEY loans_by_due (due_on),
     ADD FOREIGN KEY (copy_id) REFERENCES book_copies (id);
 
 -- waiting -> ready (a copy is held) -> collected, or cancelled / expired

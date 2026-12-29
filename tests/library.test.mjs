@@ -4,6 +4,7 @@ import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { PHP, PASSWORD, client, environment, install, mailServer, phpServer, root, sql, temporaryDirectory } from './support.mjs'
 
@@ -405,6 +406,8 @@ describe('reports, settings and search', () => {
     for (const q of ["' OR 1=1 --", '%', '_', 'z'.repeat(100)]) assert.equal((await find(q)).total, 0, q)
     const sorted = (await guest.get('/api/catalogue?sort=title&limit=20')).data.items.map(i => i.id)
     assert.deepEqual(sorted, db('SELECT id FROM books ORDER BY title, id LIMIT 20').map(r => r.id))
+    const second = (await guest.get('/api/catalogue?sort=title&limit=20&page=2')).data.items.map(i => i.id)
+    assert.deepEqual(second, db('SELECT id FROM books ORDER BY title, id LIMIT 20 OFFSET 20').map(r => r.id))
   })
 
   test('suggestions are explained, skip known books and handle a new reader', async () => {
@@ -423,10 +426,23 @@ describe('reports, settings and search', () => {
     assert.equal(mine.items[0].id, 26)
   })
 
+  test('suggestions follow a change to the catalogue', async () => {
+    const [first, second] = [await book(1, 'Nuôi ong trên sân thượng'), await book(1, 'Sổ tay người làm vườn')]
+    const similar = async () => (await guest.get(`/api/catalogue/${first.id}/similar`)).data.items.map(i => i.id)
+    await similar()
+    db("UPDATE books SET keywords = 'ong mật, tổ ong, lấy mật' WHERE id IN (?, ?)", [first.id, second.id])
+    assert.equal((await similar())[0], second.id)
+  })
+
   test('repeated failed sign-ins are slowed down', async () => {
     const visitor = client(servers[0].url)
     const answers = []
     for (let i = 0; i < 11; i++) answers.push((await visitor.login('khoa.thu@example.com', 'sai-mat-khau1')).status)
     assert.deepEqual([answers[9], answers[10]], [401, 429])
+    // one address trying many accounts is stopped too
+    const bucket = createHash('sha256').update('sign-in|127.0.0.1').digest('hex')
+    for (let i = 0; i < 100; i++) db('INSERT INTO throttle (bucket, at) VALUES (?, ?)', [bucket, `${today()} 23:59:59`])
+    assert.equal((await visitor.login('ai.do@example.com', 'sai-mat-khau1')).status, 429)
+    db('DELETE FROM throttle WHERE bucket = ?', [bucket])
   })
 })

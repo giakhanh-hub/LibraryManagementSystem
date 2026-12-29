@@ -94,10 +94,11 @@ final class Recommender
     /**
      * Ranks candidates against the books a reader already knows.
      *
-     * @param int[] $known  ids of borrowed (or viewed) books, never suggested back
+     * @param int[] $known  ids the profile is built from
+     * @param int[] $skip   further ids never to suggest
      * @return array{id: int, score: float, like: int}[] best first; "like" is the closest known book
      */
-    public static function rank(array $vectors, array $known, int $limit = 6, float $minimum = 0.05): array
+    public static function rank(array $vectors, array $known, int $limit = 6, float $minimum = 0.05, array $skip = []): array
     {
         $profile = [];
         foreach ($known as $id) {
@@ -106,26 +107,27 @@ final class Recommender
             }
         }
         $profile = self::normalise($profile);
-        $ranked = [];
+        $skip = array_flip([...$known, ...$skip]);
+        $scores = [];
         foreach ($vectors as $id => $vector) {
-            if (in_array($id, $known, true)) {
-                continue;
+            if (!isset($skip[$id]) && ($score = self::similarity($profile, $vector)) >= $minimum) {
+                $scores[$id] = round($score, 4);
             }
-            $score = self::similarity($profile, $vector);
-            if ($score < $minimum) {
-                continue;
-            }
+        }
+        $ids = array_keys($scores);
+        usort($ids, static fn (int $a, int $b): int => [$scores[$b], $a] <=> [$scores[$a], $b]);
+        $ranked = [];
+        foreach (array_slice($ids, 0, $limit) as $id) {
             $like = 0;
             $best = -1.0;
             foreach ($known as $other) {
-                $close = self::similarity($vectors[$other] ?? [], $vector);
+                $close = self::similarity($vectors[$other] ?? [], $vectors[$id]);
                 if ($close > $best) {
                     [$like, $best] = [$other, $close];
                 }
             }
-            $ranked[] = ['id' => $id, 'score' => round($score, 4), 'like' => $like];
+            $ranked[] = ['id' => $id, 'score' => $scores[$id], 'like' => $like];
         }
-        usort($ranked, static fn (array $a, array $b): int => [$b['score'], $a['id']] <=> [$a['score'], $b['id']]);
-        return array_slice($ranked, 0, $limit);
+        return $ranked;
     }
 }

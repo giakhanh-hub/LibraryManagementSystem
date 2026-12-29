@@ -143,7 +143,7 @@ final class LoanController
     public static function ledger(Request $request): array
     {
         [$where, $values] = self::filter($request);
-        return [200, Page::of(LoanBook::columns(), LoanBook::from() . " WHERE $where", $values, 'l.due_on, l.id', [LoanBook::class, 'present'])];
+        return [200, Page::of(LoanBook::columns(), LoanBook::from() . " WHERE $where", $values, 'l.due_on, l.id', [LoanBook::class, 'present'], null, 'l.id')];
     }
 
     /** The from/to filters of a list, validated. */

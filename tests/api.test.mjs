@@ -526,8 +526,19 @@ describe('circulation', () => {
     const byBook = (await admin.get('/api/history')).data
     const counts = byBook.items.map(i => i.loan_count)
     assert.deepEqual(counts, [...counts].sort((a, b) => b - a))
-    const byMember = (await admin.get('/api/history?mode=reader')).data
-    assert.equal(byMember.items.reduce((n, i) => n + i.loan_count, 0), counts.reduce((a, b) => a + b, 0))
+    // the list is paged, so add up every page of both groupings
+    const loansIn = async mode => {
+      let sum = 0, groups = 0, page = 1, data
+      do {
+        data = (await admin.get(`/api/history?mode=${mode}&page=${page++}`)).data
+        assert.ok(data.items.length <= 20)
+        sum += data.items.reduce((n, i) => n + i.loan_count, 0)
+        groups += data.items.length
+      } while (page <= data.total_pages)
+      assert.equal(groups, data.total)
+      return sum
+    }
+    assert.equal(await loansIn('reader'), await loansIn('book'))
     const detail = (await admin.get(`/api/history?book_id=${byBook.items[0].book_id}`)).data
     assert.equal(detail.total, byBook.items[0].loan_count)
     assert.equal((await admin.get(`/api/history?from=${today()}&to=${addDays(today(), -1)}`)).status, 422)

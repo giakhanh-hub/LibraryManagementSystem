@@ -10,3 +10,4 @@ web/dist/
 api/storage/uploads/*/*
 !api/storage/uploads/*/.gitkeep
 api/storage/logs/
+api/storage/cache/

@@ -43,7 +43,7 @@ final class CopyController
     {
         [$where, $values] = self::filter($request);
         return [200, Page::of(Inventory::select(), Inventory::from() . " WHERE $where", $values, 'c.book_id, c.copy_code',
-            static fn (array $row): array => $row, ($_GET['limit'] ?? '') === '200' ? 200 : null)];
+            static fn (array $row): array => $row, ($_GET['limit'] ?? '') === '200' ? 200 : null, 'c.id')];
     }
 
     /** One copy with its loans and condition history. */

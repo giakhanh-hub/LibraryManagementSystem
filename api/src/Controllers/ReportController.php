@@ -11,6 +11,7 @@ use Library\Inventory;
 use Library\Lending\LoanBook;
 use Library\Page;
 use Library\Request;
+use Library\Settings;
 use Library\Spreadsheet;
 use Library\Text;
 
@@ -25,13 +26,14 @@ final class ReportController
     {
         $today = LoanBook::today();
         [$from, $to] = LoanController::range($request, date('Y-m-d', strtotime('-29 days')), $today);
+        $soon = Settings::get('due_soon_days');
         $now = Database::one(
             "SELECT (SELECT COUNT(*) FROM books) AS titles,
                 (SELECT COUNT(*) FROM book_copies WHERE service <> 'withdrawn') AS copies,
-                (SELECT COALESCE(SUM(f.free), 0) FROM (SELECT " . Inventory::FREE . " AS free FROM books b) f) AS available,
+                " . Inventory::FREE_TOTAL . " AS available,
                 (SELECT COUNT(*) FROM loans WHERE returned_on IS NULL) AS borrowed,
                 (SELECT COUNT(*) FROM loans WHERE returned_on IS NULL AND due_on < ?) AS overdue,
-                (SELECT COUNT(*) FROM loans WHERE returned_on IS NULL AND due_on BETWEEN ? AND ? + INTERVAL 3 DAY) AS due_soon,
+                (SELECT COUNT(*) FROM loans WHERE returned_on IS NULL AND due_on BETWEEN ? AND ? + INTERVAL $soon DAY) AS due_soon,
                 (SELECT COUNT(*) FROM book_copies WHERE service IN ('maintenance', 'lost')) AS damaged_or_lost,
                 (SELECT COUNT(*) FROM reservations WHERE state IN ('waiting', 'ready')) AS reservations",
             [$today, $today, $today],
@@ -72,7 +74,7 @@ final class ReportController
             . ' WHERE l.returned_on IS NULL AND l.due_on < ? ORDER BY l.due_on, l.id LIMIT 5',
             [$today],
         );
-        return [200, ['today' => $today, 'from' => $from, 'to' => $to, 'granularity' => $daily ? 'day' : 'month']
+        return [200, ['today' => $today, 'due_soon_days' => $soon, 'from' => $from, 'to' => $to, 'granularity' => $daily ? 'day' : 'month']
             + $now + $period + [
                 'late_rate' => $period['returns'] > 0 ? round(100 * $period['late_returns'] / $period['returns'], 1) : null,
                 'series' => array_values($series),
@@ -131,20 +133,24 @@ final class ReportController
         $group = $byMember
             ? ['m.id AS member_id, m.member_code, m.full_name AS name, m.member_type AS reader_type', 'm.id']
             : ['b.id AS book_id, b.title AS book_name, cat.title AS category_name', 'b.id'];
+        $from = LoanBook::from() . " JOIN categories cat ON cat.id = b.category_id WHERE $where";
+        $total = (int) Database::value("SELECT COUNT(DISTINCT {$group[1]}) $from", $values);
+        $pages = max(1, (int) ceil($total / 20));
+        $page = min(Request::positive($_GET['page'] ?? null) ?? 1, $pages);
+        $offset = ($page - 1) * 20;
         $items = Database::all(
             "SELECT {$group[0]}, COUNT(*) AS loan_count,
                     SUM(l.returned_on IS NULL) AS borrowing_count,
                     COALESCE(SUM(l.returned_on > l.due_on), 0) AS late_return_count,
                     MAX(l.lent_on) AS last_lent_on
-               " . LoanBook::from() . " JOIN categories cat ON cat.id = b.category_id
-              WHERE $where GROUP BY {$group[1]} ORDER BY loan_count DESC, last_lent_on DESC, {$group[1]}",
+               $from GROUP BY {$group[1]} ORDER BY loan_count DESC, last_lent_on DESC, {$group[1]} LIMIT 20 OFFSET $offset",
             $values,
         );
         foreach ($items as &$item) {
             $item['borrowing_count'] = (int) $item['borrowing_count'];
             $item['late_return_count'] = (int) $item['late_return_count'];
         }
-        return [200, ['items' => $items, 'total' => count($items)]];
+        return [200, ['items' => $items, 'total' => $total, 'page' => $page, 'limit' => 20, 'total_pages' => $pages]];
     }
 
     /**

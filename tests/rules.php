@@ -246,6 +246,8 @@ $books = [
 $vectors = Recommender::vectors($books);
 ok(abs(Recommender::similarity($vectors[1], $vectors[1]) - 1) < 1e-9, 'a book is identical to itself');
 same([2, 4], array_column(Recommender::rank($vectors, [1]), 'id'), 'closest first, unrelated left out');
+same([4], array_column(Recommender::rank($vectors, [1], 6, 0.05, [2]), 'id'), 'a book read earlier is not suggested again');
+same([2], array_column(Recommender::rank($vectors, [1], 1), 'id'), 'only as many as asked for');
 same([], Recommender::rank($vectors, []), 'nothing known, nothing suggested');
 same([], Recommender::rank([], [1]), 'empty catalogue');
 same('duong', Recommender::fold('Đường'), 'accents are folded');

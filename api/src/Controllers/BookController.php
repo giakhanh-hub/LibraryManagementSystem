@@ -76,7 +76,7 @@ final class BookController
     {
         [$where, $values] = self::filter($request, $states);
         $sort = self::SORTS[$request->query('sort')] ?? self::SORTS['newest'];
-        $result = Page::of(self::select(), self::FROM . " WHERE $where", $values, $sort, [self::class, 'present']);
+        $result = Page::of(self::select(), self::FROM . " WHERE $where", $values, $sort, [self::class, 'present'], null, 'b.id');
         return $result + ['categories' => Database::all('SELECT id, title AS name FROM categories ORDER BY position, title')];
     }
 

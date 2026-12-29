@@ -24,6 +24,14 @@ final class Inventory
             WHERE fc.book_id = b.id AND fc.service = 'in_service' AND fl.id IS NULL AND fr.id IS NULL)
         - (SELECT COUNT(*) FROM loans ul WHERE ul.book_id = b.id AND ul.returned_on IS NULL AND ul.copy_id IS NULL))";
 
+    /** The same rule summed over all books, in one pass. */
+    public const FREE_TOTAL = "(SELECT COALESCE(SUM(GREATEST(0, f.n - COALESCE(u.n, 0))), 0)
+        FROM (SELECT fc.book_id, COUNT(*) AS n FROM book_copies fc
+              LEFT JOIN loans fl ON fl.open_copy = fc.id LEFT JOIN reservations fr ON fr.held_copy = fc.id
+              WHERE fc.service = 'in_service' AND fl.id IS NULL AND fr.id IS NULL GROUP BY fc.book_id) f
+        LEFT JOIN (SELECT book_id, COUNT(*) AS n FROM loans WHERE returned_on IS NULL AND copy_id IS NULL GROUP BY book_id) u
+          ON u.book_id = f.book_id)";
+
     public static function free(int $bookId): int
     {
         return (int) Database::value('SELECT ' . self::FREE . ' FROM books b WHERE b.id = ?', [$bookId]);
