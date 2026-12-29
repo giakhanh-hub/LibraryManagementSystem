@@ -27,11 +27,11 @@ test('existing loans survive the upgrade and the backup restores the old databas
   try {
     const migrate = args => execFileSync(PHP, [join(root, 'db/migrate.php'), ...args], { env, stdio: 'pipe' }).toString()
     assert.throws(() => migrate([]), 'a backup choice is required')
-    assert.match(migrate([`--backup=${backup}`]), /002-library-operations/)
+    assert.match(migrate([`--backup=${backup}`]), /002-library-operations, 003-password-reset/)
     assert.deepEqual(counts(), before)
     assert.equal(sql(env, 'SELECT COUNT(*) AS n FROM book_copies')[0].n, Number(copies))
     assert.equal(sql(env, 'SELECT COUNT(*) AS n FROM loans WHERE copy_id IS NOT NULL')[0].n, 0, 'no copy is invented for old loans')
-    assert.doesNotMatch(migrate(['--no-backup']), /002/, 'running again changes nothing')
+    assert.doesNotMatch(migrate(['--no-backup']), /00[23]-/, 'running again changes nothing')
     assert.match(readFileSync(backup, 'utf8'), /CREATE TABLE `books`/)
 
     const port = env.DB_PORT ? [`-P${env.DB_PORT}`] : []

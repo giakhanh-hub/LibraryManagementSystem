@@ -43,6 +43,8 @@ This is the Docker Compose layout. For development, the Vite server replaces ngi
 
 A session ends after 2 hours without use or 12 hours in total. It records which password it was opened with, so changing or resetting the password ends the other sessions of that account.
 
+A forgotten password is reset through a mailed link: a random 32-byte token, of which the database keeps only the SHA-256 hash, valid once and for one hour.
+
 ## Where things are
 
 | Path | Contents |

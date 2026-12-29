@@ -16,7 +16,7 @@ const feedback = ref(null)
 const ACTIONS = {
   lock: { title: 'Khóa tài khoản', label: 'Khóa', danger: true, text: u => `Bạn có chắc chắn muốn khóa tài khoản ${u.email}?` },
   unlock: { title: 'Mở khóa tài khoản', label: 'Mở khóa', text: u => `Mở khóa tài khoản ${u.email}?` },
-  reset: { title: 'Cấp lại mật khẩu', label: 'Cấp lại', text: u => `Cấp lại mật khẩu cho ${u.email}? Mật khẩu mới sẽ được gửi qua email.` },
+  reset: { title: 'Cấp lại mật khẩu', label: 'Cấp lại', text: u => `Cấp lại mật khẩu cho ${u.email}? Người dùng sẽ nhận liên kết đặt lại mật khẩu qua email.` },
   delete: { title: 'Xóa tài khoản', label: 'Xóa', danger: true, text: u => `Bạn có chắc chắn muốn xóa tài khoản ${u.email}?` },
 }
 function ask(action, user) {
@@ -35,7 +35,7 @@ async function run() {
     }
     feedback.value = { tone: 'success', text: {
       lock: `Đã khóa tài khoản ${user.email}.`, unlock: `Đã mở khóa tài khoản ${user.email}.`,
-      reset: `Đã gửi mật khẩu mới tới ${user.email}.`, delete: `Đã xóa tài khoản ${user.email}.`,
+      reset: `Đã gửi liên kết đặt lại mật khẩu tới ${user.email}.`, delete: `Đã xóa tài khoản ${user.email}.`,
     }[action] }
   } catch (failure) {
     feedback.value = { tone: 'error', text: failure.message }

@@ -186,7 +186,7 @@ describe('librarian', () => {
     await see('Đã xóa sách Sách vừa sửa.')
   })
 
-  test('manages reader accounts and sends a new password', async () => {
+  test('manages reader accounts and sends a password reset link', async () => {
     await goto('/ban-doc/them')
     await button('Xác nhận').click()
     await see('Chưa chọn ảnh.')
@@ -219,8 +219,17 @@ describe('librarian', () => {
     await shot('readers')
     await button('Reset mật khẩu').click()
     await page.locator('dialog').getByRole('button', { name: 'Cấp lại' }).click()
-    await see('Đã gửi mật khẩu mới')
-    assert.match(mail.messages.at(-1).body, /Mật khẩu mới: \w{10}/)
+    await see('Đã gửi liên kết đặt lại mật khẩu')
+
+    const token = mail.messages.at(-1).body.match(/dat-lai-mat-khau\?token=([a-f0-9]{64})/)[1]
+    await goto(`/dat-lai-mat-khau?token=${token}`)
+    await page.waitForFunction(() => !location.href.includes('token='))
+    await fill({ password: 'Matkhau-dat-lai-4', password_confirm: 'khac' })
+    await button('Đặt mật khẩu').click()
+    await see('Hai mật khẩu chưa khớp.')
+    await fill({ password_confirm: 'Matkhau-dat-lai-4' })
+    await button('Đặt mật khẩu').click()
+    await see('Đã đặt lại mật khẩu.')
   })
 
   test('lends at the desk with scanned codes, then renews and returns', async () => {

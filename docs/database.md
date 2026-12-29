@@ -105,6 +105,7 @@ Tables with no relationships:
 | `audit_log` | who did what, and whether it was allowed |
 | `requests` | answers to lending requests, so a repeat does not lend twice |
 | `throttle` | recent attempts, for rate limits |
+| `password_resets` | hash and expiry of a mailed reset link, at most one per member |
 | `schema_migrations` | migrations already applied |
 
 Only the columns that explain the design are drawn. "Overdue" is not stored: it is an open loan whose due date has passed.

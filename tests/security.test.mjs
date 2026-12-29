@@ -59,7 +59,7 @@ describe('every route', () => {
     // a new public route has to be added here on purpose
     assert.deepEqual(routes.filter(([, , role]) => role === null).map(([method, pattern]) => `${method} ${pattern}`).sort(), [
       'DELETE session', 'GET catalogue', 'GET catalogue/{id}', 'GET catalogue/{id}/similar', 'GET library', 'GET session',
-      'POST password-requests', 'POST register', 'POST session',
+      'POST password-requests', 'POST password-resets', 'POST register', 'POST session',
     ])
     for (const [method, pattern, role] of guarded) {
       assert.equal((await send(guest, method, url(pattern))).status, 401, `guest ${method} ${pattern}`)
@@ -109,12 +109,15 @@ describe('sessions end with the password', () => {
     await signedIn(person.email, NEW_PASSWORD)
   })
 
-  test('a reset sent by the librarian signs the reader out', async () => {
+  test('using a reset link signs the reader out; asking or sending alone does not', async () => {
     const person = reader()
     const session = await signedIn(person.email)
     assert.equal((await client(base).post('/api/password-requests', { email: person.email })).status, 200)
     assert.equal((await session.get('/api/profile')).status, 200, 'asking alone changes nothing')
     assert.equal((await admin.post(`/api/members/${person.id}/reset-password`, {})).status, 200)
+    assert.equal((await session.get('/api/profile')).status, 200, 'the old password still works until the link is used')
+    const token = mail.messages.at(-1).body.match(/token=([a-f0-9]{64})/)[1]
+    assert.equal((await client(base).post('/api/password-resets', { token, password: NEW_PASSWORD, password_confirm: NEW_PASSWORD })).status, 200)
     await signedOut(session)
   })
 

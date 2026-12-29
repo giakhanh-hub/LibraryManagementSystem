@@ -59,6 +59,8 @@ jobs:
         run: node --test tests/library.test.mjs
       - name: Security
         run: node --test tests/security.test.mjs
+      - name: Account security
+        run: node --test tests/account-security.test.mjs
       - name: Migration from the first schema
         run: node --test tests/upgrade.test.mjs
       - name: Browser end to end

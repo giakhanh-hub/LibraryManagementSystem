@@ -28,7 +28,7 @@ The site listens on this computer only. To serve other machines, put HTTPS in fr
 
 ## Install without Docker
 
-Follow [getting started](../README.md#getting-started). `php db/install.php` creates the database named by `DB_NAME`; add `--fresh` to drop and rebuild it, or `--no-seed` for an empty library. Then create a librarian, or set a new password for one, with:
+Follow [Run it](../README.md#run-it). `php db/install.php` creates the database named by `DB_NAME`; add `--fresh` to drop and rebuild it, or `--no-seed` for an empty library. Then create a librarian, or set a new password for one, with:
 
 ```sh
 php api/bin/staff.php admin001
@@ -51,6 +51,10 @@ Environment variables, or `api/.env` without Docker (see `api/.env.example`).
 | `MYSQLDUMP` | `mysqldump` | program used to back up before migrating |
 
 The application's time zone is UTC+7.
+
+## Password reset
+
+A reader asks on the sign-in page; the librarian sends the link from the reader list. The link opens `APP_URL`, works once and expires after an hour, and a newer one replaces it. Only a hash of its token is stored. Locking the account, or changing its password or email, cancels the link.
 
 ## Upgrade an existing database
 
@@ -77,7 +81,7 @@ For an installation without Docker, serve `web/dist` (from `npm run build --pref
 | Script | How often | What it does |
 | --- | --- | --- |
 | `api/bin/notify.php` | every 15 minutes | expires uncollected holds, passes copies to the next reader, sends due, overdue and pickup reminders and queued email |
-| `api/bin/delete-pending-accounts.php` | hourly | removes accounts never activated |
+| `api/bin/delete-pending-accounts.php` | hourly | removes accounts never activated, old sign-in attempts and expired reset links |
 
 Both can be run by hand and from any directory, and both are safe to run twice at the same time. They write to `api/storage/logs` (or `BATCH_LOG_DIR`). `notify.php` exits with 0 on success, 2 when some email could not be sent and 1 on failure. A message that fails is retried later, at most five times.
 

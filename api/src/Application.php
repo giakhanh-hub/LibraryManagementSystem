@@ -132,6 +132,7 @@ final class Application
             ['DELETE', 'session', null, [Account::class, 'signOut']],
             ['POST', 'register', null, [Account::class, 'register']],
             ['POST', 'password-requests', null, [Account::class, 'requestPassword']],
+            ['POST', 'password-resets', null, [Account::class, 'resetPassword']],
             ['GET', 'profile', $member, [Account::class, 'profile']],
             ['POST', 'profile', $member, [Account::class, 'saveProfile']],
             ['POST', 'profile/password', $member, [Account::class, 'changePassword']],

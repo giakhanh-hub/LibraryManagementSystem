@@ -15,6 +15,7 @@ A web app for a small school library. Every physical copy is tracked, the lendin
 
 **Collection**
 
+- Only the librarian decides whether an account is a teacher or a student; anyone registering gets a student account
 - Copies with barcode, shelf, condition, maintenance, loss, withdrawal and history
 - Barcode labels and reader cards on A4 label sheets or a label roll
 - Search by title, author, ISBN, keyword, shelf or copy code, with or without Vietnamese accents
@@ -23,6 +24,7 @@ A web app for a small school library. Every physical copy is tracked, the lendin
 
 - Public catalogue with availability, expected return date and similar books
 - Reservations with a queue, a 48-hour pickup window and in-app notices
+- Password reset through a single-use link that the librarian sends on request
 - Current loans, renewal, history and [suggestions](docs/recommendations.md) based on past reading
 
 **Oversight**
@@ -96,6 +98,7 @@ php tests/rules.php
 node --test tests/api.test.mjs
 node --test tests/library.test.mjs
 node --test tests/security.test.mjs
+node --test tests/account-security.test.mjs
 node --test tests/upgrade.test.mjs
 node --test tests/e2e.test.mjs
 ```

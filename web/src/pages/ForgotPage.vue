@@ -14,7 +14,7 @@ async function submit() {
   message.value = ''
   try {
     await request('/api/password-requests', { method: 'POST', body: { email: email.value } })
-    done.value = 'Đã ghi nhận. Nếu email này có tài khoản, thủ thư sẽ gửi mật khẩu mới vào hộp thư đó.'
+    done.value = 'Đã ghi nhận. Nếu email này có tài khoản, thủ thư sẽ gửi liên kết đặt lại mật khẩu vào hộp thư đó.'
   } catch (failure) {
     error.value = failure.errors?.email ?? ''
     if (!error.value) message.value = failure.message
@@ -29,7 +29,7 @@ async function submit() {
     <h1>Quên mật khẩu</h1>
     <p v-if="done" class="alert alert-success" role="status">{{ done }}</p>
     <template v-else>
-      <p class="muted">Thủ thư sẽ cấp mật khẩu mới và gửi vào email của bạn.</p>
+      <p class="muted">Thủ thư sẽ gửi vào email của bạn một liên kết để tự đặt mật khẩu mới.</p>
       <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
       <form class="form stacked" novalidate @submit.prevent="submit">
         <div class="field">

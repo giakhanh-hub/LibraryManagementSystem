@@ -12,7 +12,7 @@ const ACTIONS = {
   'copy.create': 'Thêm bản sao', 'copy.update': 'Sửa bản sao', 'copy.status': 'Đổi tình trạng bản sao',
   'category.create': 'Thêm thể loại', 'category.update': 'Sửa thể loại', 'category.delete': 'Xóa thể loại',
   'member.create': 'Thêm tài khoản', 'member.update': 'Sửa tài khoản', 'member.lock': 'Khóa tài khoản', 'member.unlock': 'Mở khóa tài khoản',
-  'member.reset_password': 'Cấp lại mật khẩu', 'member.delete': 'Xóa tài khoản',
+  'member.reset_password': 'Gửi liên kết đặt lại mật khẩu', 'account.password_reset': 'Đặt lại mật khẩu', 'member.delete': 'Xóa tài khoản',
   'loan.create': 'Cho mượn', 'loan.return': 'Nhận trả', 'loan.renew': 'Gia hạn',
   'reservation.create': 'Đặt trước', 'reservation.cancel': 'Hủy đặt trước', 'reservation.expire': 'Đặt trước hết hạn',
   'policy.update': 'Đổi quy định', 'report.export': 'Xuất báo cáo',
