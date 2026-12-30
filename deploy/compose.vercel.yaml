@@ -1,0 +1,33 @@
+# Backend of the public demo when the pages are served by Vercel. See docs/deployment.md.
+#   docker compose -f compose.yaml -f deploy/compose.demo.yaml -f deploy/compose.vercel.yaml --profile ai up -d --build --wait
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    logging: *logging
+    mem_limit: 512m
+  api:
+    logging: *logging
+    mem_limit: 384m
+  scheduler:
+    logging: *logging
+    mem_limit: 192m
+  reset:
+    logging: *logging
+    mem_limit: 192m
+  web:
+    logging: *logging
+    mem_limit: 96m
+  semantic:
+    logging: *logging
+    mem_limit: 1536m
+  caddy:
+    logging: *logging
+    mem_limit: 128m
+    environment:
+      ORIGIN_SECRET: ${ORIGIN_SECRET:?Set ORIGIN_SECRET in .env; Vercel needs the same value}
+    volumes: !override
+      - ./deploy/Caddyfile.vercel:/etc/caddy/Caddyfile:ro
+      - certificates:/data

@@ -1,0 +1,12 @@
+# The demo behind Vercel. Vercel adds X-Origin-Secret to what it forwards and states the
+# visitor's address in X-Real-IP; anything arriving without the secret is turned away,
+# so that address can be believed.
+{$DEMO_DOMAIN} {
+	@direct not header X-Origin-Secret {$ORIGIN_SECRET}
+	respond @direct 403
+
+	reverse_proxy web:80 {
+		header_up X-Forwarded-For {http.request.header.X-Real-IP}
+		header_up -X-Origin-Secret
+	}
+}
