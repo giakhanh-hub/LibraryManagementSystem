@@ -15,14 +15,17 @@ x-demo: &demo
 
 services:
   setup:
+    image: library-demo-api
     environment: *demo
   api:
+    image: library-demo-api
     environment: *demo
   scheduler:
+    image: library-demo-api
     environment: *demo
 
   reset:
-    image: library-api
+    image: library-demo-api
     command: [php, /srv/app/docker/reset.php]
     user: www-data
     init: true
@@ -39,6 +42,7 @@ services:
       setup: { condition: service_completed_successfully }
 
   web:
+    image: library-demo-web
     volumes:
       - ./deploy/nginx-demo.conf:/etc/nginx/conf.d/00-demo.conf:ro
 

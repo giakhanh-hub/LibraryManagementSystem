@@ -35,7 +35,7 @@ async function submit() {
         <div class="field">
           <label class="label" for="email">Email</label>
           <div>
-            <input id="email" v-model="email" name="email" type="email" class="input" :aria-invalid="!!error" />
+            <input id="email" v-model="email" name="email" type="email" class="input" autocomplete="email" :aria-invalid="!!error" />
             <p v-if="error" class="field-error">{{ error }}</p>
           </div>
         </div>

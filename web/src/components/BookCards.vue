@@ -1,5 +1,5 @@
 <script setup>
-import { assetUrl } from '../services/api'
+import BookCover from './BookCover.vue'
 
 defineProps({ books: { type: Array, required: true } })
 defineEmits(['open'])
@@ -8,11 +8,11 @@ defineEmits(['open'])
 <template>
   <ul class="cards">
     <li v-for="book in books" :key="book.id">
-      <img v-if="book.cover" :src="assetUrl('cover', book.cover)" alt="" loading="lazy" />
-      <span v-else class="no-cover">{{ book.name }}</span>
-      <RouterLink :to="{ name: 'catalog', query: { book: book.id } }" @click="$emit('open', book)">{{ book.name }}</RouterLink>
-      <small class="muted">{{ book.author }}</small>
-      <small v-if="book.reason" class="muted">{{ book.reason }}</small>
+      <RouterLink :to="{ name: 'catalog', query: { book: book.id } }" @click="$emit('open', book)">
+        <BookCover :cover="book.cover ?? ''" :name="book.name" /><span class="card-title">{{ book.name }}</span>
+      </RouterLink>
+      <small>{{ book.author }}</small>
+      <small v-if="book.reason">{{ book.reason }}</small>
     </li>
   </ul>
 </template>

@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import StateBlock from '../components/StateBlock.vue'
 import { READER_TYPES } from '../lib/format'
+import { toast } from '../lib/toast'
 import { request } from '../services/api'
 
 const POLICY = { max_open: 'Số cuốn tối đa', loan_days: 'Số ngày mượn', renewal_days: 'Số ngày mỗi lần gia hạn', max_renewals: 'Số lần gia hạn' }
@@ -10,7 +11,6 @@ const SETTINGS = { hold_hours: 'Số giờ giữ sách đặt trước', max_res
 const form = ref(null)
 const error = ref('')
 const errors = ref({})
-const feedback = ref(null)
 const busy = ref(false)
 
 async function load() {
@@ -27,13 +27,12 @@ onMounted(load)
 async function save() {
   busy.value = true
   errors.value = {}
-  feedback.value = null
   try {
     await request('/api/settings', { method: 'POST', body: form.value })
-    feedback.value = { tone: 'success', text: 'Đã lưu quy định. Phiếu đã lập giữ nguyên hạn trả.' }
+    toast('Đã lưu quy định. Phiếu đã lập giữ nguyên hạn trả.')
   } catch (failure) {
     errors.value = failure.errors ?? {}
-    feedback.value = { tone: 'error', text: failure.message }
+    toast(failure.message, 'error')
   } finally {
     busy.value = false
   }
@@ -42,10 +41,9 @@ async function save() {
 
 <template>
   <section class="page-form">
-    <h1>Quy định mượn</h1>
+    <div class="page-head"><h1>Quy định mượn</h1></div>
     <StateBlock :loading="!form && !error" :error="error" @retry="load">
-      <form v-if="form" class="form" novalidate @submit.prevent="save">
-        <p v-if="feedback" class="alert" :class="`alert-${feedback.tone}`" role="status">{{ feedback.text }}</p>
+      <form v-if="form" novalidate @submit.prevent="save">
         <fieldset v-for="(label, type) in READER_TYPES" :key="type" class="panel">
           <legend>{{ label }}</legend>
           <div v-for="(text, field) in POLICY" :key="field" class="field">

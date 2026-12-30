@@ -15,6 +15,7 @@ FROM php:8.4-apache AS api
 RUN apt-get update \
     && apt-get install -y --no-install-recommends mariadb-client \
     && docker-php-ext-install pdo_mysql \
+    && docker-php-ext-enable opcache \
     && a2enmod remoteip \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/php.ini /usr/local/etc/php/conf.d/library.ini

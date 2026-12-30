@@ -1,6 +1,8 @@
 <script setup>
 // enter -> confirm -> done, used by all create/edit pages
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
+import FilePicker from './FilePicker.vue'
+import SecretInput from './SecretInput.vue'
 import Thumb from './Thumb.vue'
 
 const props = defineProps({
@@ -65,6 +67,8 @@ async function send(validateOnly) {
     errors.value = failure.errors ?? {}
     message.value = failure.message
     step.value = 'input'
+    // to the first field that has to change
+    nextTick(() => document.querySelector('.form [aria-invalid="true"]')?.focus())
   } finally {
     busy.value = false
   }
@@ -84,7 +88,7 @@ async function send(validateOnly) {
       </component>
       <div>
         <select v-if="field.type === 'select'" :id="`f-${field.name}`" v-model="values[field.name]" :name="field.name" class="input" :aria-invalid="!!errors[field.name]">
-          <option value="">-- Chọn --</option>
+          <option value="">Chọn</option>
           <option v-for="option in field.options" :key="option.value" :value="String(option.value)">{{ option.label }}</option>
         </select>
         <div v-else-if="field.type === 'radio'" class="choices" role="radiogroup" :aria-label="field.label">
@@ -95,11 +99,11 @@ async function send(validateOnly) {
         <textarea v-else-if="field.type === 'textarea'" :id="`f-${field.name}`" v-model="values[field.name]" :name="field.name" class="input" rows="4" :aria-invalid="!!errors[field.name]"></textarea>
         <template v-else-if="field.type === 'file'">
           <Thumb v-if="previews[field.name] || field.current" :src="previews[field.name] || field.current" :alt="field.label" />
-          <input :id="`f-${field.name}`" type="file" :name="field.name" :accept="field.accept" :aria-invalid="!!errors[field.name]" @change="pick(field.name, $event)" />
-          <p v-if="values[field.name]" class="hint">Đã chọn: {{ values[field.name].name }}</p>
+          <FilePicker :id="`f-${field.name}`" :file="values[field.name]" :name="field.name" :accept="field.accept" :aria-invalid="!!errors[field.name]" @change="pick(field.name, $event)" />
         </template>
+        <SecretInput v-else-if="field.type === 'password'" :id="`f-${field.name}`" v-model="values[field.name]" :name="field.name" autocomplete="new-password" :aria-invalid="!!errors[field.name]" />
         <input v-else :id="`f-${field.name}`" v-model="values[field.name]" :type="field.type ?? 'text'" :name="field.name" class="input"
-          :inputmode="field.inputmode" :autocomplete="field.type === 'password' ? 'new-password' : 'off'" :aria-invalid="!!errors[field.name]" />
+          :inputmode="field.inputmode" autocomplete="off" :aria-invalid="!!errors[field.name]" />
         <p v-if="errors[field.name]" class="field-error">{{ errors[field.name] }}</p>
         <p v-else-if="field.hint" class="hint">{{ field.hint }}</p>
       </div>

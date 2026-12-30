@@ -1,60 +1,89 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import BookCards from '../components/BookCards.vue'
+import BookCover from '../components/BookCover.vue'
 import Dashboard from '../components/Dashboard.vue'
+import HeldLoans from '../components/HeldLoans.vue'
+import StateBlock from '../components/StateBlock.vue'
+import { RESERVATION_STATES, formatDateTime } from '../lib/format'
 import { session } from '../lib/session'
 import { request } from '../services/api'
 
 const admin = session.user.role === 'admin'
+const day = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 const mine = ref(null)
+const holds = ref([])
 const suggestions = ref(null)
+const newest = ref([])
+const topics = ref([])
 const error = ref('')
 
-onMounted(async () => {
-  if (admin) return
+async function load() {
+  error.value = ''
   try {
-    ;[mine.value, suggestions.value] = await Promise.all([request('/api/my-loans'), request('/api/recommendations')])
+    const [loans, waiting, advice] = await Promise.all([request('/api/my-loans'), request('/api/my-reservations'), request('/api/recommendations')])
+    mine.value = loans
+    holds.value = waiting.items.filter(item => item.state === 'waiting' || item.state === 'ready')
+    suggestions.value = advice
   } catch (failure) {
     error.value = failure.message
   }
+}
+onMounted(() => {
+  if (admin) return
+  load()
+  // an extra row, so a failure just leaves it out
+  request('/api/catalogue').then(data => {
+    newest.value = data.items.slice(0, 8)
+    topics.value = data.categories
+  }).catch(() => {})
 })
 </script>
 
 <template>
-  <section v-if="admin">
+  <Dashboard v-if="admin">
     <div class="page-head">
-      <h1>Tổng quan</h1>
-      <div class="links"><RouterLink class="btn btn-primary" to="/muon-sach">Mượn sách</RouterLink><RouterLink class="btn" to="/tra-sach">Trả sách</RouterLink></div>
+      <h1>Tổng quan</h1><span class="muted">{{ day }}</span>
+      <div class="links"><RouterLink class="btn" to="/tra-sach">Trả sách</RouterLink><RouterLink class="btn btn-primary" to="/muon-sach">Mượn sách</RouterLink></div>
     </div>
-    <Dashboard />
-  </section>
+  </Dashboard>
   <section v-else>
-    <h1>Trang chủ</h1>
+    <div class="page-head"><h1>Trang chủ</h1></div>
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
-    <form class="scan-row" role="search" @submit.prevent="$router.push({ name: 'catalog', query: { q: $event.target.q.value } })">
-      <input name="q" class="input" maxlength="100" aria-label="Tìm sách" placeholder="Tên sách, tác giả, chủ đề" />
+    <form class="scan-row home-search" role="search" @submit.prevent="$router.push({ name: 'catalog', query: { q: $event.target.q.value } })">
+      <input name="q" class="input" maxlength="100" aria-label="Tìm sách" placeholder="Tên sách, tác giả hoặc chủ đề" enterkeyhint="search" />
       <button type="submit" class="btn btn-primary">Tìm sách</button>
     </form>
-    <template v-if="mine">
-      <h2>Sách đang giữ</h2>
+    <ul class="topics" aria-label="Thể loại">
+      <li v-for="topic in topics.slice(0, 8)" :key="topic.id"><RouterLink :to="{ name: 'catalog', query: { category_id: topic.id } }">{{ topic.name }}</RouterLink></li>
+    </ul>
+
+    <StateBlock v-if="!error" :loading="!mine" :rows="4">
+      <h2>Đang mượn</h2>
       <p v-if="!mine.open.length" class="state">Bạn không giữ cuốn sách nào.</p>
-      <ul v-else class="slips">
-        <li v-for="loan in mine.open" :key="loan.id" :class="{ late: loan.status === 'overdue' }">
-          <p class="stamp"><strong>{{ loan.due_on.slice(8, 10) }}</strong><span>Tháng {{ Number(loan.due_on.slice(5, 7)) }}</span></p>
-          <div>
-            <p class="book-title">{{ loan.book_name }}</p>
-            <p class="muted">{{ loan.status === 'overdue' ? `Quá hạn ${loan.late_days} ngày` : loan.days_left === 0 ? 'Đến hạn hôm nay' : `Còn ${loan.days_left} ngày` }}</p>
-          </div>
-        </li>
-      </ul>
-      <p class="links">
-        <RouterLink to="/sach-cua-toi">Gia hạn và lịch sử mượn</RouterLink>
-        <RouterLink to="/thong-bao">{{ session.unread }} thông báo chưa đọc</RouterLink>
-      </p>
-    </template>
+      <HeldLoans v-else :loans="mine.open" @done="load" />
+      <template v-if="holds.length">
+        <h2>Đặt trước</h2>
+        <ul class="plain hold-list">
+          <li v-for="item in holds" :key="item.id">
+            <BookCover class="small" :book-id="item.book_id" />
+            <div>{{ item.book_name }}<small class="sub">{{ item.state === 'ready' ? `Đến quầy nhận trước ${formatDateTime(item.expires_at)}` : `Bạn đứng thứ ${item.position} trong hàng chờ` }}</small></div>
+            <span class="tag" :class="`tag-${RESERVATION_STATES[item.state][1]}`">{{ RESERVATION_STATES[item.state][0] }}</span>
+          </li>
+        </ul>
+      </template>
+      <p class="links"><RouterLink to="/sach-cua-toi">Thẻ bạn đọc và lịch sử mượn</RouterLink></p>
+    </StateBlock>
+
     <template v-if="suggestions?.items.length">
       <h2>{{ suggestions.personal ? 'Gợi ý theo sách bạn đã đọc' : 'Đang được mượn nhiều' }}</h2>
-      <BookCards :books="suggestions.items" />
+      <BookCards class="six" :books="suggestions.items" />
+    </template>
+    <template v-if="newest.length">
+      <h2>Mới nhập</h2>
+      <ul class="shelf-row">
+        <li v-for="book in newest" :key="book.id"><RouterLink :to="{ name: 'catalog', query: { book: book.id } }"><BookCover :cover="book.cover ?? ''" :name="book.name" /><span class="card-title">{{ book.name }}</span></RouterLink></li>
+      </ul>
     </template>
   </section>
 </template>

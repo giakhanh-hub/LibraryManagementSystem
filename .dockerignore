@@ -4,6 +4,9 @@
 !db
 !web
 !docker
+!semantic
+semantic/__pycache__
+semantic/tests/__pycache__
 api/.env
 api/storage/logs
 api/storage/cache

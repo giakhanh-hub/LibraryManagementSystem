@@ -1,7 +1,7 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import BookCards from '../components/BookCards.vue'
+import SecretInput from '../components/SecretInput.vue'
 import { applySession, session } from '../lib/session'
 import { request, SESSION_PATH } from '../services/api'
 
@@ -10,9 +10,13 @@ const form = reactive({ login: '', password: '' })
 const errors = ref({})
 const message = ref('')
 const busy = ref(false)
-const recent = ref([])
-// only decoration for this page, so a failure just leaves it out
-onMounted(() => request('/api/catalogue').then(data => { recent.value = data.items.slice(0, 6) }).catch(() => {}))
+
+// browser demo: one click fills in a demo account
+function enter(role) {
+  form.login = session.demo[role]
+  form.password = session.demo.password
+  submit()
+}
 
 async function submit() {
   busy.value = true
@@ -32,30 +36,33 @@ async function submit() {
 </script>
 
 <template>
-  <div class="welcome">
-  <section class="signin">
+  <section class="page-narrow">
     <h1>Đăng nhập</h1>
     <p v-if="$route.query.denied" class="alert alert-error" role="alert">Bạn không có quyền truy cập chức năng đó. Hãy đăng nhập bằng tài khoản phù hợp.</p>
     <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
+    <div v-if="session.demo?.browser" class="demo-roles">
+      <button type="button" class="btn" :disabled="busy" @click="enter('librarian')">Vào với vai trò thủ thư</button>
+      <button type="button" class="btn" :disabled="busy" @click="enter('reader')">Vào với vai trò bạn đọc</button>
+    </div>
     <dl v-if="session.demo" class="demo-accounts">
       <div><dt>Thủ thư</dt><dd>{{ session.demo.librarian }}</dd></div>
       <div><dt>Bạn đọc</dt><dd>{{ session.demo.reader }}</dd></div>
       <div><dt>Mật khẩu</dt><dd>{{ session.demo.password }}</dd></div>
     </dl>
-    <form class="form stacked login" novalidate @submit.prevent="submit">
+    <form class="form stacked" novalidate @submit.prevent="submit">
       <div class="field">
-        <label class="label" for="login">Người dùng</label>
+        <label class="label" for="login">Email hoặc mã đăng nhập</label>
         <div>
+          <input id="login" v-model="form.login" name="login" class="input" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" :aria-invalid="!!errors.login" />
           <p v-if="errors.login" class="field-error">{{ errors.login }}</p>
-          <input id="login" v-model="form.login" name="login" class="input" autocomplete="username" :aria-invalid="!!errors.login" />
-          <p class="hint">Bạn đọc nhập email, thủ thư nhập mã đăng nhập.</p>
+          <p v-else class="hint">Bạn đọc dùng email, thủ thư dùng mã đăng nhập</p>
         </div>
       </div>
       <div class="field">
         <label class="label" for="password">Mật khẩu</label>
         <div>
+          <SecretInput id="password" v-model="form.password" name="password" autocomplete="current-password" enterkeyhint="go" :aria-invalid="!!errors.password" />
           <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
-          <input id="password" v-model="form.password" name="password" type="password" class="input" autocomplete="current-password" :aria-invalid="!!errors.password" />
         </div>
       </div>
       <button type="submit" class="btn btn-primary btn-block" :disabled="busy">{{ busy ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
@@ -65,10 +72,4 @@ async function submit() {
       <RouterLink to="/dang-ky">Đăng ký tài khoản</RouterLink>
     </p>
   </section>
-  <section v-if="recent.length" class="arrivals">
-    <h2>Sách mới nhập</h2>
-    <BookCards :books="recent" />
-    <p class="links"><RouterLink to="/tra-cuu">Xem tất cả sách</RouterLink></p>
-  </section>
-  </div>
 </template>

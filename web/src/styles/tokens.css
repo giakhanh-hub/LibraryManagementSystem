@@ -1,0 +1,48 @@
+/* The loan slip gives the colours: ballpoint blue for what you do, the red date stamp
+   for what is late, a highlighter for the line you are on. Everything else stays neutral. */
+:root {
+  --canvas: #f4f5f8; --surface: #fff; --raised: #fff; --sunken: #eceef3; --hover: #f4f6f9;
+  --line: #e3e6ec; --line-strong: #cdd2dc; --field: #a3abba;
+  --text: #151922; --soft: #414959; --muted: #5f6878;
+  --ink: #1d49c9; --ink-hover: #173ba6; --ink-text: #1d49c9; --ink-wash: #e8eefd; --on-ink: #fff;
+  --mark: #ffe37a; --mark-wash: #fff8d9;
+  --danger: #b3202e; --danger-hover: #93151f; --danger-wash: #fdeaea;
+  --warn: #874900; --warn-wash: #fff0d9;
+  --ok: #17663f; --ok-wash: #e2f4e9;
+  --hold: #1f5c8c; --hold-wash: #e2eff9;
+  --bad: #6b4590; --bad-wash: #f1eaf8;
+  --free: #3f9f6d; --out: #a9b1bf; --late: #cf3a45; --held: #4c93c9; --aside: #9a78bd;
+  --series-loans: #2f5be0; --series-returns: #d9921a;
+  --scrim: rgb(21 25 34 / 42%);
+  --pop: 0 0 0 1px rgb(21 25 34 / 9%), 0 2px 4px rgb(21 25 34 / 6%), 0 12px 28px rgb(21 25 34 / 14%);
+  --book: 0 1px 2px rgb(21 25 34 / 22%), 0 3px 8px rgb(21 25 34 / 10%);
+
+  --sans: "Geist", "Geist fallback", "Geist fallback Arial", "Geist fallback Roboto", sans-serif;
+  --r-s: 4px; --r: 6px; --r-l: 10px;
+  --gutter: 24px; --rail: 244px; --head: 60px;
+
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  color-scheme: light;
+}
+
+/* Dark is its own palette: depth comes from lighter surfaces, washes stay low in light
+   and coloured text is raised until it reads on them. */
+:root[data-theme="dark"] {
+  --canvas: #101319; --surface: #171b22; --raised: #20252e; --sunken: #262c37; --hover: #1d222a;
+  --line: #282e39; --line-strong: #3b4351; --field: #5b6577;
+  --text: #e9ecf1; --soft: #bbc2ce; --muted: #98a1b0;
+  --ink: #3b64e2; --ink-hover: #4b73ee; --ink-text: #9db6ff; --ink-wash: #1e2a4d;
+  --mark: #e2bd3f; --mark-wash: #2f2a15;
+  --danger: #ff9d9c; --danger-hover: #d8434d; --danger-wash: #3b1e23;
+  --warn: #f3b866; --warn-wash: #372815;
+  --ok: #7fd3a5; --ok-wash: #17322a;
+  --hold: #8fc4ee; --hold-wash: #182f42;
+  --bad: #cdb0ea; --bad-wash: #2e2440;
+  --free: #4bae7c; --out: #667184; --late: #e4626b; --held: #5b9fd3; --aside: #a386c6;
+  --series-loans: #6288f5; --series-returns: #cf8e25;
+  --scrim: rgb(5 7 10 / 62%);
+  --pop: 0 0 0 1px rgb(233 236 241 / 12%), 0 16px 36px rgb(0 0 0 / 46%);
+  --book: 0 1px 2px rgb(0 0 0 / 50%), 0 4px 10px rgb(0 0 0 / 30%);
+  color-scheme: dark;
+}

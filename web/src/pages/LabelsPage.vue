@@ -86,7 +86,7 @@ const toggleAll = () => { chosen.value = chosen.value.length === labels.value.le
         <label v-if="perSheet > 1">Bắt đầu từ ô số
           <input v-model.number="start" name="start" type="number" min="1" :max="perSheet" class="input" />
         </label>
-        <button type="button" class="btn" @click="toggleAll">{{ chosen.length === labels.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả' }}</button>
+        <button type="button" class="link" @click="toggleAll">{{ chosen.length === labels.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả' }}</button>
       </div>
       <p class="hint no-print">
         {{ pages.length }} {{ size === 'roll' ? 'nhãn trên cuộn' : 'tờ' }}. Khi in, chọn tỷ lệ 100% và tắt tiêu đề, chân trang.

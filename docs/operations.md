@@ -20,6 +20,7 @@ docker compose exec api php /srv/app/api/bin/staff.php admin001
 | `api` | PHP on Apache |
 | `db` | MariaDB |
 | `scheduler` | runs the scheduled jobs below |
+| `semantic` | optional embedding service for [search by meaning](semantic-search.md), profile `ai` |
 | `setup` | runs before the API: installs into an empty database, or backs up and migrates an older one, then exits |
 
 Data lives in the volumes `database`, `uploads`, `logs` and `backups`; `docker compose down` keeps them. Signed-in sessions do not survive recreating the `api` container.
@@ -47,6 +48,8 @@ Environment variables, or `api/.env` without Docker (see `api/.env.example`).
 | `SESSION_MAX_SECONDS` | 43200 | signed out after this long in any case |
 | `MAIL_TRANSPORT` | `file` | `file` writes messages to disk, `smtp` sends them |
 | `MAIL_*` | | server, sender and account for `smtp` |
+| `SEMANTIC_URL`, `SEMANTIC_KEY` | empty | where the embedding service is and the key shared with it; empty means keyword search only |
+| `SEMANTIC_RATE_LIMIT` | 20 | searches by meaning allowed per minute from one address |
 | `BATCH_LOG_DIR` | `api/storage/logs` | log of the scheduled jobs |
 | `MYSQLDUMP` | `mysqldump` | program used to back up before migrating |
 

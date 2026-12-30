@@ -10,7 +10,7 @@ const open = ref(false)
   <button v-if="src" type="button" class="thumb" :aria-label="`Xem ảnh ${alt}`" @click="open = true">
     <img :src="src" :alt="alt" />
   </button>
-  <span v-else class="thumb empty" role="img" aria-label="Chưa có ảnh">—</span>
+  <span v-else class="thumb empty" role="img" aria-label="Chưa có ảnh"></span>
   <AppModal v-if="open" :title="alt" wide @close="open = false">
     <img class="image-full" :src="src" :alt="alt" />
   </AppModal>

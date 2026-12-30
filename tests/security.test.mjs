@@ -191,6 +191,22 @@ describe('public demo', () => {
     }
   })
 
+  test('notes typed by a visitor are not kept for the next one', async () => {
+    const person = await signedIn('admin001', PASSWORD, demo.url)
+    const borrower = reader()
+    const copy = value(`SELECT c.id FROM book_copies c WHERE c.service = 'in_service'
+      AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.book_id = c.book_id AND l.returned_on IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.book_id = c.book_id AND r.state IN ('waiting', 'ready')) ORDER BY c.id LIMIT 1`)
+    const lent = await person.post('/api/loans', { member_id: borrower.id, copy_ids: [copy], due_on: value('SELECT DATE_ADD(CURDATE(), INTERVAL 7 DAY)'), note: 'Gọi tôi theo số 0900 000 000' })
+    assert.equal(lent.status, 201, lent.text)
+    const loan = value('SELECT id FROM loans WHERE member_id = ?', [borrower.id])
+    const stored = () => value('SELECT note FROM loans WHERE id = ?', [loan])
+    assert.doesNotMatch(stored(), /0900/)
+    const returned = await person.post(`/api/loans/${loan}/return`, { condition: 'damaged', note: 'Số 0911 111 111' })
+    assert.equal(returned.status, 200, returned.text)
+    assert.doesNotMatch(stored(), /0911/)
+  })
+
   test('the session says it is a demo and failed sign-ins are not quoted', async () => {
     const visitor = client(demo.url)
     assert.equal((await visitor.get('/api/session')).data.demo.librarian, 'admin001')

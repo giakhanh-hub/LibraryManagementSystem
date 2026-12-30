@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Library\Controllers;
 
+use Library\Demo;
 use Library\Database;
 use Library\HttpError;
 use Library\Inventory;
@@ -76,7 +77,7 @@ final class LoanController
             'request_id' => $key === null || (is_string($key) && preg_match('/^[A-Za-z0-9-]{8,64}$/D', $key)) ? null : 'Mã yêu cầu không hợp lệ.',
         ], 'Chưa thể lập phiếu mượn.');
         $note = trim($note) === '' ? null : trim($note);
-        $loan = LoanBook::lend($memberId, array_map('intval', $copyIds), $dueOn, $note, $staff['id'], $dryRun, $key);
+        $loan = LoanBook::lend($memberId, array_map('intval', $copyIds), $dueOn, Demo::text($note), $staff['id'], $dryRun, $key);
         return $dryRun ? [200, $loan] : [201, $loan, 'Đã lập phiếu mượn.'];
     }
 
@@ -172,7 +173,7 @@ final class LoanController
             'note' => ($result === 'damaged' || $result === 'lost') ? Text::required($note, 500, 'ghi chú về sự cố') : Text::max($note, 500),
             'copy_id' => $copy === null || Request::positive($copy) !== null ? null : 'Bản sách không hợp lệ.',
         ], 'Chưa thể ghi nhận trả sách.');
-        $loan = LoanBook::receive($id, $staff['id'], $result, $note ?: null, $copy === null ? null : (int) $copy);
+        $loan = LoanBook::receive($id, $staff['id'], $result, Demo::text($note) ?: null, $copy === null ? null : (int) $copy);
         return [200, $loan, 'Đã ghi nhận trả sách.'];
     }
 

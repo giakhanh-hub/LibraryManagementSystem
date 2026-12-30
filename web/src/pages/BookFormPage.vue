@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FormFlow from '../components/FormFlow.vue'
+import { forgetCover } from '../lib/books'
 import { formData } from '../lib/forms'
 import { assetUrl, request } from '../services/api'
 
@@ -14,19 +15,22 @@ const url = `/api/books${id ? `/${id}` : ''}`
 
 const fields = computed(() => [
   { name: 'category_id', label: 'Thể loại', type: 'select', required: true, options: categories.value.map(c => ({ value: c.id, label: c.name })) },
-  { name: 'isbn', label: 'ISBN', hint: '10 hoặc 13 chữ số, có thể nhập dấu gạch ngang.' },
+  { name: 'isbn', label: 'ISBN', hint: '10 hoặc 13 chữ số, có thể nhập dấu gạch ngang' },
   { name: 'name', label: 'Tên sách', required: true },
-  { name: 'author', label: 'Tác giả', required: true, hint: 'Nhiều tác giả cách nhau bằng dấu phẩy.' },
+  { name: 'author', label: 'Tác giả', required: true, hint: 'Nhiều tác giả cách nhau bằng dấu phẩy' },
   { name: 'publisher', label: 'Nhà xuất bản' },
   { name: 'year', label: 'Năm xuất bản', inputmode: 'numeric' },
-  { name: 'shelf', label: 'Vị trí kệ', hint: 'Ví dụ A2-05.' },
+  { name: 'shelf', label: 'Vị trí kệ', hint: 'Ví dụ A2-05' },
   // later copies are added one by one on the copies screen
-  ...(id ? [] : [{ name: 'quantity', label: 'Số bản', inputmode: 'numeric', required: true, hint: 'Mỗi bản được cấp mã và mã vạch riêng.' }]),
-  { name: 'cover', label: 'Ảnh bìa', type: 'file', accept: '.jpg,.jpeg,.png', hint: 'jpg hoặc png, tối đa 2MB.', current: assetUrl('cover', book.value?.cover) },
-  { name: 'keywords', label: 'Từ khóa', hint: 'Cách nhau bằng dấu phẩy, dùng cho tìm kiếm và gợi ý.' },
+  ...(id ? [] : [{ name: 'quantity', label: 'Số bản', inputmode: 'numeric', required: true, hint: 'Mỗi bản được cấp mã và mã vạch riêng' }]),
+  { name: 'cover', label: 'Ảnh bìa', type: 'file', accept: '.jpg,.jpeg,.png', hint: 'jpg hoặc png, tối đa 2MB', current: assetUrl('cover', book.value?.cover) },
+  { name: 'keywords', label: 'Từ khóa', hint: 'Cách nhau bằng dấu phẩy, dùng cho tìm kiếm và gợi ý' },
   { name: 'description', label: 'Mô tả', type: 'textarea' },
 ])
-const submit = (values, check) => request(url + (check ? '?check=1' : ''), { method: 'POST', body: formData(values) })
+const submit = (values, check) => {
+  if (!check && id) forgetCover(Number(id))
+  return request(url + (check ? '?check=1' : ''), { method: 'POST', body: formData(values) })
+}
 
 onMounted(async () => {
   try {
@@ -42,7 +46,7 @@ onMounted(async () => {
 
 <template>
   <section class="page-form">
-    <h1>{{ id ? 'Sửa sách' : 'Thêm sách' }}</h1>
+    <div class="page-head"><h1>{{ id ? 'Sửa sách' : 'Thêm sách' }}</h1></div>
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
     <p v-else-if="!categories" class="state" role="status">Đang tải…</p>
     <FormFlow v-else :fields="fields" :initial="book ?? {}" :submit="submit" :save-label="id ? 'Cập nhật' : 'Đăng ký'"

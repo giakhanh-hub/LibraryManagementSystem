@@ -10,9 +10,9 @@ const initial = ref(id ? null : {})
 const url = `/api/categories${id ? `/${id}` : ''}`
 
 const fields = [
-  { name: 'code', label: 'Mã thể loại', required: true, hint: 'Chữ in hoa và số, tối đa 10 ký tự.' },
+  { name: 'code', label: 'Mã thể loại', required: true, hint: 'Chữ in hoa và số, tối đa 10 ký tự' },
   { name: 'name', label: 'Tên thể loại', required: true },
-  { name: 'position', label: 'Thứ tự hiển thị', inputmode: 'numeric', required: true, hint: '0–999; số nhỏ hiển thị trước.' },
+  { name: 'position', label: 'Thứ tự hiển thị', inputmode: 'numeric', required: true, hint: '0–999; số nhỏ hiển thị trước' },
 ]
 const submit = (values, check) => request(url + (check ? '?check=1' : ''), { method: 'POST', body: values })
 
@@ -28,7 +28,7 @@ onMounted(async () => {
 
 <template>
   <section class="page-form">
-    <h1>{{ id ? 'Sửa thể loại' : 'Thêm thể loại' }}</h1>
+    <div class="page-head"><h1>{{ id ? 'Sửa thể loại' : 'Thêm thể loại' }}</h1></div>
     <p v-if="!initial" class="state" role="status">Đang tải…</p>
     <FormFlow v-else :fields="fields" :initial="initial" :submit="submit" :save-label="id ? 'Cập nhật' : 'Đăng ký'"
       :done-message="id ? 'Đã lưu thay đổi của thể loại.' : 'Đã thêm thể loại mới.'">

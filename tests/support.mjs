@@ -100,11 +100,12 @@ export function client(base) {
     const response = await fetch((options.base || base) + path, { method, headers, body, redirect: 'manual' })
     const set = response.headers.get('set-cookie')
     if (set) cookie = [...set.matchAll(/library_session=([^;,]*)/g)].map(m => `library_session=${m[1]}`).at(-1) ?? cookie
-    const text = await response.text()
+    const bytes = Buffer.from(await response.arrayBuffer())
+    const text = new TextDecoder().decode(bytes)
     let json = null
     try { json = JSON.parse(text) } catch {}
     if (json?.data?.csrf) csrf = json.data.csrf
-    return { status: response.status, data: json?.data, errors: json?.errors ?? {}, message: json?.message, text, headers: response.headers }
+    return { status: response.status, data: json?.data, errors: json?.errors ?? {}, message: json?.message, text, bytes, headers: response.headers }
   }
   return {
     get: (path, options) => call('GET', path, undefined, options),
