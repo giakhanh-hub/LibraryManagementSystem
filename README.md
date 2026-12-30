@@ -12,7 +12,7 @@ The same screens with no server behind them: sample data is kept in your browser
 
 ## Full-stack Mode
 
-The real application: a PHP REST API, MariaDB, a scheduler and an optional Python search service, run with Docker Compose. Everything under Getting Started refers to this mode.
+The real application: a PHP REST API, MariaDB, a scheduler and an optional Python search service, run with Docker Compose. Apart from the first command, everything under Getting Started refers to this mode.
 
 ## Main features
 
