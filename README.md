@@ -2,7 +2,19 @@
 
 A full-stack library management system built with Vue 3, PHP and MariaDB. It handles physical book inventory, lending operations, reader accounts, reservations and library analytics.
 
-## Features
+## Live Demo
+
+The online demo runs in Browser Demo Mode. It has not been published yet; [the steps to deploy it](docs/browser-demo.md#deploy-to-vercel) take a few minutes.
+
+## Browser Demo Mode
+
+The same screens with no server behind them: sample data is kept in your browser with IndexedDB, and the library operations, recommendations and search by meaning are simulated on your computer. It is a demonstration, not the PHP and MariaDB system running online, and its sign-in protects nothing.
+
+## Full-stack Mode
+
+The real application: a PHP REST API, MariaDB, a scheduler and an optional Python search service, run with Docker Compose. Everything under Getting Started refers to this mode.
+
+## Main features
 
 - Book cataloguing and individual copy tracking
 - Barcode-based lending, returns and renewals
@@ -25,12 +37,19 @@ A full-stack library management system built with Vue 3, PHP and MariaDB. It han
 | Database | MariaDB |
 | Semantic search | Python, FastAPI, multilingual-e5-small |
 | Testing | PHP, Node.js, Playwright |
-| Deployment | Docker Compose, with a Vercel front end for the public demo |
+| Browser demo | IndexedDB, Web Workers, ONNX Runtime Web |
+| Deployment | Docker Compose for the full stack, Vercel for the browser demo |
 | CI | GitHub Actions |
 
 ## Getting Started
 
-Clone the repository:
+To try the browser demo locally:
+
+```bash
+cd web && npm ci && npm run dev:demo
+```
+
+For the full stack, clone the repository:
 
 ```bash
 git clone https://github.com/giakhanh-hub/LibraryManagementSystem.git
@@ -61,7 +80,7 @@ Both accounts use the configured `DEMO_PASSWORD`.
 
 ## Testing
 
-The project includes business logic, API, security, concurrency, migration and browser tests, with automated checks through GitHub Actions.
+The project includes business logic, API, security, concurrency, migration and browser tests, with automated checks through GitHub Actions. The browser demo has its own tests, including one that sends the same requests to the PHP API and to the demo and expects the same answers.
 
 ## Documentation
 
@@ -71,8 +90,9 @@ The project includes business logic, API, security, concurrency, migration and b
 - [Recommendation algorithm](docs/recommendations.md)
 - [Performance benchmarks](docs/performance.md)
 - [Search by meaning](docs/semantic-search.md)
-- [Public demo](docs/demo.md)
-- [Deployment with Vercel](docs/deployment.md)
+- [Browser demo](docs/browser-demo.md)
+- [Hosted full-stack demo](docs/demo.md)
+- [Full-stack deployment with Vercel](docs/deployment.md)
 - [Dashboard metrics](docs/metrics.md)
 
 ## Credits and Licence
