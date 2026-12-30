@@ -32,6 +32,7 @@ def main():
     parser.add_argument('--service', default='http://127.0.0.1:8009')
     parser.add_argument('--output', default='.local/semantic-evaluation.json')
     parser.add_argument('--repeat', type=int, default=3, help='requests per query and mode, for the latency figures')
+    parser.add_argument('--pause', type=float, default=0.1, help='seconds between requests, outside the timing, so a rate limit is not hit')
     args = parser.parse_args()
     books = json.load(open(args.catalogue, encoding='utf-8-sig'))
     cases = json.load(open(args.queries, encoding='utf-8'))
@@ -53,6 +54,7 @@ def main():
         row = dict(case)
         for mode in times:
             for _ in range(max(1, args.repeat)):
+                time.sleep(args.pause)
                 start = time.perf_counter()
                 items = service(case['query']) if mode == 'semantic' else page(case['query'], mode)
                 times[mode].append((time.perf_counter()-start)*1000)
