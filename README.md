@@ -76,3 +76,7 @@ Inspired by an earlier team library project. This repository is a separate imple
 Third-party dependencies and their licences are listed in [third-party notices](web/public/third-party-notices.txt).
 
 No licence has been selected for this project.
+# Tìm theo ngữ nghĩa
+
+Trang tra cứu có chế độ tìm theo mô tả tiếng Việt, dùng mô hình embedding local qua PHP. Bật tùy chọn bằng Docker Compose profile `ai`; xem [kiến trúc, cách chạy và kết quả thực nghiệm](docs/semantic-search.md). Khi AI chưa sẵn sàng, hệ thống tự dùng tìm kiếm thông thường.
+

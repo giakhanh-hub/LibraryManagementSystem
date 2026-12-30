@@ -1,0 +1,18 @@
+[
+  {"query":"Lập trình Python qua dự án nhỏ","kind":"exact","labels":{"25":3}},
+  {"query":"xác suất","kind":"topic","labels":{"3":3,"39":3,"40":1}},
+  {"query":"Tôi muốn học Python nhưng chưa biết lập trình","kind":"need","labels":{"25":3,"1":1,"26":1}},
+  {"query":"Sách giúp ôn tập xác suất thống kê","kind":"need","labels":{"3":3,"39":3,"40":3,"19":1,"42":1}},
+  {"query":"bảo vệ dữ liệu cá nhân trên internet","kind":"synonym","labels":{"31":2,"74":3}},
+  {"query":"lap trinh python","kind":"unaccented","labels":{"25":3}},
+  {"query":"lập trinh pythn","kind":"typo","labels":{"25":3}},
+  {"query":"Tôi hay bị phân tâm khi điện thoại có thông báo","kind":"need","labels":{"79":3,"78":1}},
+  {"query":"lập ngân sách sinh viên","kind":"synonym","labels":{"43":3,"6":2}},
+  {"query":"trồng cây","kind":"topic","labels":{"5":3,"35":3}},
+  {"query":"Tôi muốn tìm hiểu lịch sử Việt Nam","kind":"absent","labels":{}},
+  {"query":"Sách về xử lý ảnh và thị giác máy tính","kind":"absent","labels":{}},
+  {"query":"Tìm sách về trí tuệ nhân tạo cho người mới","kind":"absent","labels":{}},
+  {"query":"mua vé máy bay đi Đà Lạt","kind":"unrelated","labels":{}},
+  {"query":"thuốc điều trị ung thư phổi","kind":"absent","labels":{}},
+  {"query":"asdfghjkl qwerty","kind":"noise","labels":{}}
+]
