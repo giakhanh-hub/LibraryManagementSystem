@@ -65,6 +65,28 @@ jobs:
         run: node --test tests/upgrade.test.mjs
       - name: Browser end to end
         run: node --test tests/e2e.test.mjs
+      - name: Browser demo answers like the API
+        run: node --test tests/demo/parity.test.mjs
+
+  browser-demo:
+    name: Browser demo without a server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm exec --prefix web -- playwright install --with-deps chromium
+      - name: Storage and adapter
+        run: node --test tests/demo/adapter.test.mjs
+      - name: Production build in a browser, with the real search model
+        env:
+          DEMO_MODEL: '1'
+        run: node --test tests/demo/e2e.test.mjs
 
   docker:
     name: Docker Compose install and restart
