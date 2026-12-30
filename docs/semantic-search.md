@@ -54,6 +54,8 @@ Chạy lại bằng `SEMANTIC_KEY=... python -m semantic.evaluate --catalogue <e
 
 Unit Python kiểm tra incremental update, xóa, restart cache, vector hỏng, validation, authorization, service bận và lỗi index. `python -m unittest discover -s semantic/tests -v`.
 
+Ba unit test Python và hai API/E2E Semantic Search đã qua. `SEMANTIC_DOCKER_TESTS=1 node --test tests/semantic-fallback.test.mjs` đã qua bốn trường hợp AI 503, timeout, JSON hỏng và ID không tồn tại. Timeout fallback đo khoảng 3,31 giây gồm chi phí docker exec. Test này mở server mô phỏng tạm để container PHP gọi và chỉ đọc dữ liệu sách demo, có ghi bộ đếm rate limit.
+
 `SEMANTIC_DEMO_URL=http://localhost:8080 SEMANTIC_WEB_URL=http://127.0.0.1:5174 node --test tests/semantic.test.mjs` kiểm tra ID, khả dụng mới nhất, giới hạn truy vấn và trình duyệt. Bộ này yêu cầu danh mục demo có sách Python. Các suite khác dùng MariaDB test riêng cổng 3311, không reset database chính.
 
 Regression đã qua 95 quy tắc PHP, API 38, nghiệp vụ 28, security 19, account-security 16, upgrade 1. E2E hiện tại 21/23; hai lỗi trong UI đang chỉnh từ trước gồm locator Sửa thể loại khớp nhiều dòng và HistoryPage tham chiếu `filtered` chưa khai báo. Giữ nguyên các phần đó vì ngoài Semantic Search. Production build qua. Docker profile AI build/run và restart cache đã thử thực tế; lỗi thiếu username PyTorch đã được sửa bằng user Linux có home directory.
