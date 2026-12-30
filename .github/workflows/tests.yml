@@ -80,12 +80,18 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci --prefix web
-      - run: npm exec --prefix web -- playwright install --with-deps chromium
+      - run: npm exec --prefix web -- playwright install --with-deps chromium firefox
       - name: Storage and adapter
         run: node --test tests/demo/adapter.test.mjs
       - name: Production build in a browser, with the real search model
         env:
           DEMO_MODEL: '1'
+        run: node --test tests/demo/e2e.test.mjs
+      - name: The same in Firefox
+        env:
+          DEMO_BROWSER: firefox
+          DEMO_MODEL: '1'
+          DEMO_SKIP_BUILD: '1'
         run: node --test tests/demo/e2e.test.mjs
 
   docker:
