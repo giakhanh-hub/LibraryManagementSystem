@@ -1,7 +1,8 @@
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { COPY_STATES } from '../lib/format'
-import { apiUrl, query } from '../services/api'
+import { session } from '../lib/session'
+import { apiUrl, download, query } from '../services/api'
 
 const REPORTS = {
   catalogue: ['Danh mục sách', ['q', 'status']],
@@ -16,10 +17,22 @@ const REPORTS = {
 const filters = reactive({ name: 'catalogue', q: '', status: '', state: '', book: '', reader: '', from: '', to: '' })
 const shown = computed(() => REPORTS[filters.name][1])
 
-const link = format => {
+const path = format => {
   const values = { name: filters.name, format }
   for (const key of shown.value) values[key] = key === 'status' && filters[key] ? [filters[key]] : filters[key]
-  return apiUrl(`/api/reports${query(values)}`)
+  return `/api/reports${query(values)}`
+}
+const link = format => apiUrl(path(format))
+
+// the browser demo has no server to link to: it makes the file and saves it
+const failure = ref('')
+async function save(format) {
+  failure.value = ''
+  try {
+    await download(path(format))
+  } catch (error) {
+    failure.value = Object.values(error.errors ?? {})[0] ?? error.message
+  }
 }
 </script>
 
@@ -40,7 +53,12 @@ const link = format => {
         <div class="field"><label class="label" for="from">Ngày mượn từ</label><input id="from" v-model="filters.from" type="date" class="input" /></div>
         <div class="field"><label class="label" for="to">Đến</label><input id="to" v-model="filters.to" type="date" class="input" /></div>
       </template>
-      <div class="actions">
+      <p v-if="failure" class="alert alert-error" role="alert">{{ failure }}</p>
+      <div v-if="session.demo?.browser" class="actions">
+        <button type="button" class="btn" @click="save('csv')">Tải CSV</button>
+        <button type="button" class="btn btn-primary" @click="save('xlsx')">Tải Excel</button>
+      </div>
+      <div v-else class="actions">
         <a class="btn" :href="link('csv')" download>Tải CSV</a>
         <a class="btn btn-primary" :href="link('xlsx')" download>Tải Excel</a>
       </div>

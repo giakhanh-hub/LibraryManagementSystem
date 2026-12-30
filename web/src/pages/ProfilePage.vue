@@ -5,6 +5,7 @@ import SecretInput from '../components/SecretInput.vue'
 import Thumb from '../components/Thumb.vue'
 import { READER_TYPES } from '../lib/format'
 import { formData } from '../lib/forms'
+import { session } from '../lib/session'
 import { toast } from '../lib/toast'
 import { assetUrl, loadSession, request } from '../services/api'
 
@@ -95,16 +96,19 @@ const PASSWORD_FIELDS = [['current_password', 'Mật khẩu hiện tại'], ['pa
       </form>
 
       <h2>Đổi mật khẩu</h2>
-      <p v-if="secret.failure" class="alert alert-error" role="alert">{{ secret.failure }}</p>
-      <form class="form profile-password" novalidate @submit.prevent="savePassword">
-        <div v-for="[name, label] in PASSWORD_FIELDS" :key="name" class="field">
-          <label class="label" :for="name">{{ label }}</label>
-          <div><SecretInput :id="name" v-model="secret[name]" :name="name"
-              :autocomplete="name === 'current_password' ? 'current-password' : 'new-password'" :aria-invalid="!!secret.errors[name]" />
-            <p v-if="secret.errors[name]" class="field-error">{{ secret.errors[name] }}</p></div>
-        </div>
-        <div class="actions"><button type="submit" class="btn btn-primary" :disabled="secret.busy">Đổi mật khẩu</button></div>
-      </form>
+      <p v-if="session.demo?.browser" class="hint">Bản demo không lưu mật khẩu nên không đổi được.</p>
+      <template v-else>
+        <p v-if="secret.failure" class="alert alert-error" role="alert">{{ secret.failure }}</p>
+        <form class="form profile-password" novalidate @submit.prevent="savePassword">
+          <div v-for="[name, label] in PASSWORD_FIELDS" :key="name" class="field">
+            <label class="label" :for="name">{{ label }}</label>
+            <div><SecretInput :id="name" v-model="secret[name]" :name="name"
+                :autocomplete="name === 'current_password' ? 'current-password' : 'new-password'" :aria-invalid="!!secret.errors[name]" />
+              <p v-if="secret.errors[name]" class="field-error">{{ secret.errors[name] }}</p></div>
+          </div>
+          <div class="actions"><button type="submit" class="btn btn-primary" :disabled="secret.busy">Đổi mật khẩu</button></div>
+        </form>
+      </template>
     </template>
   </section>
 </template>

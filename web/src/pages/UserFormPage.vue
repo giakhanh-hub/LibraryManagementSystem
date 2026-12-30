@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import FormFlow from '../components/FormFlow.vue'
 import { READER_TYPES } from '../lib/format'
 import { formData } from '../lib/forms'
+import { session } from '../lib/session'
 import { assetUrl, request } from '../services/api'
 
 const router = useRouter()
@@ -17,7 +18,8 @@ const fields = computed(() => [
   { name: 'member_code', label: 'Mã người dùng', required: true, hint: 'Mã sinh viên hoặc giáo viên, tối đa 10 chữ hoặc số' },
   { name: 'email', label: 'Email', type: 'email', required: true },
   { name: 'password', label: id ? 'Mật khẩu mới' : 'Mật khẩu ban đầu', type: 'password', required: !id,
-    hint: id ? 'Để trống nếu không đổi' : '8–32 ký tự, có cả chữ và số' },
+    hint: session.demo?.browser ? `Bản demo không lưu mật khẩu. Tài khoản nào cũng đăng nhập bằng ${session.demo.password}`
+      : id ? 'Để trống nếu không đổi' : '8–32 ký tự, có cả chữ và số' },
   { name: 'description', label: 'Mô tả chi tiết', type: 'textarea', required: true },
   { name: 'avatar', label: 'Ảnh đại diện', type: 'file', required: !id, accept: '.jpg,.jpeg,.png,.gif',
     hint: 'jpg, png hoặc gif, tối đa 2MB', current: assetUrl('avatar', user.value?.avatar) },

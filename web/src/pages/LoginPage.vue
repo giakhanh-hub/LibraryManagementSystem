@@ -11,6 +11,13 @@ const errors = ref({})
 const message = ref('')
 const busy = ref(false)
 
+// browser demo: one click fills in a demo account
+function enter(role) {
+  form.login = session.demo[role]
+  form.password = session.demo.password
+  submit()
+}
+
 async function submit() {
   busy.value = true
   message.value = ''
@@ -33,6 +40,10 @@ async function submit() {
     <h1>Đăng nhập</h1>
     <p v-if="$route.query.denied" class="alert alert-error" role="alert">Bạn không có quyền truy cập chức năng đó. Hãy đăng nhập bằng tài khoản phù hợp.</p>
     <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
+    <div v-if="session.demo?.browser" class="demo-roles">
+      <button type="button" class="btn" :disabled="busy" @click="enter('librarian')">Vào với vai trò thủ thư</button>
+      <button type="button" class="btn" :disabled="busy" @click="enter('reader')">Vào với vai trò bạn đọc</button>
+    </div>
     <dl v-if="session.demo" class="demo-accounts">
       <div><dt>Thủ thư</dt><dd>{{ session.demo.librarian }}</dd></div>
       <div><dt>Bạn đọc</dt><dd>{{ session.demo.reader }}</dd></div>

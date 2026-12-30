@@ -10,6 +10,7 @@ import Pager from '../components/Pager.vue'
 import SearchMode from '../components/SearchMode.vue'
 import StateBlock from '../components/StateBlock.vue'
 import { formatDate } from '../lib/format'
+import { modelStatus } from '../lib/modelStatus'
 import { session } from '../lib/session'
 import { useList } from '../lib/useList'
 import { request } from '../services/api'
@@ -18,6 +19,13 @@ const route = useRoute()
 const router = useRouter()
 const { filters, data, loading, error, reload, search, setPage, setLimit, refreshing, filtered, clear } = useList('/api/catalogue', { category_id: '', q: '', available: false, sort: 'newest', mode: 'keyword' })
 const categories = ref([])
+// browser demo: the model is downloaded on the first search by meaning
+const modelProgress = computed(() => {
+  if (!semantic.value || !(loading.value || refreshing.value)) return ''
+  if (modelStatus.phase === 'download') return `Đang tải mô hình tìm kiếm: ${modelStatus.percent}% của 135 MB, chỉ tải ở lần đầu.`
+  if (modelStatus.phase === 'prepare') return 'Đang chuẩn bị mô hình…'
+  return modelStatus.phase === 'index' ? `Đang đọc mô tả sách: ${modelStatus.percent}%.` : ''
+})
 watch(data, value => { if (value) categories.value = value.categories })
 const semantic = computed(() => filters.mode === 'semantic')
 const ranked = computed(() => data.value?.search_mode === 'semantic')
@@ -87,8 +95,9 @@ const availability = book => book.available
         <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
       </select>
       <button type="submit" class="btn btn-primary">Tìm kiếm</button>
-      <p v-if="semantic" class="hint search-hint">Mô tả điều bạn muốn đọc bằng một câu, rồi nhấn Tìm kiếm. Sách sát nghĩa nhất đứng trước.</p>
+      <p v-if="semantic" class="hint search-hint">Mô tả điều bạn muốn đọc bằng một câu, rồi nhấn Tìm kiếm. Sách sát nghĩa nhất đứng trước.<template v-if="session.demo?.browser"> Mô hình chạy ngay trên máy bạn, lần đầu cần tải khoảng 135 MB.</template></p>
     </form>
+    <p v-if="modelProgress" class="alert" role="status">{{ modelProgress }} <button type="button" class="link" @click="pickMode('keyword')">Tìm theo từ khóa</button></p>
     <p v-if="data?.search_notice" class="alert" role="status">{{ data.search_notice }}</p>
     <p v-if="detailError && !detail" class="alert alert-error" role="alert">{{ detailError }}</p>
     <div class="catalog">

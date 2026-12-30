@@ -8,9 +8,12 @@ import { request } from './services/api'
 import { useRoute, useRouter } from 'vue-router'
 import AccountMenu from './components/AccountMenu.vue'
 import BrandMark from './components/BrandMark.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 import QuickBox from './components/QuickBox.vue'
 import ToastHost from './components/ToastHost.vue'
+import { epoch, reportReplaced, resetDemo } from './lib/demoMode'
 import { session } from './lib/session'
+import { toast } from './lib/toast'
 
 const MENUS = {
   admin: [
@@ -51,12 +54,28 @@ watch(() => [route.path, session.user?.role], async () => {
 // keep the notice through the login/home redirect
 router.afterEach((to, from) => { if (from.name && !['login', 'home'].includes(to.name)) session.notice = '' })
 const reload = () => window.location.reload()
+
+// the browser demo: no server, data kept here
+const local = import.meta.env.VITE_APP_MODE === 'demo'
+const confirming = ref(false)
+const resetting = ref(false)
+watch(() => session.ready, ready => { if (ready) reportReplaced().catch(() => {}) }, { immediate: true })
+async function reset() {
+  resetting.value = true
+  try {
+    await resetDemo()
+  } catch {
+    toast('Chưa khôi phục được dữ liệu. Hãy tải lại trang rồi thử lại.', 'error')
+  }
+  resetting.value = false
+  confirming.value = false
+}
 </script>
 
 <template>
   <div v-if="session.failed" class="page-narrow">
-    <h1>Không kết nối được</h1>
-    <p role="alert">Máy chủ thư viện không trả lời. Hãy kiểm tra mạng rồi thử lại.</p>
+    <h1>{{ local ? 'Không mở được bản demo' : 'Không kết nối được' }}</h1>
+    <p role="alert">{{ local ? 'Trình duyệt không đọc hoặc ghi được dữ liệu demo. Hãy tắt chế độ ẩn danh nếu đang bật, rồi thử lại.' : 'Máy chủ thư viện không trả lời. Hãy kiểm tra mạng rồi thử lại.' }}</p>
     <button type="button" class="btn btn-primary" @click="reload">Thử lại</button>
   </div>
   <p v-else-if="!session.ready" class="sr-only" role="status">Đang tải…</p>
@@ -79,10 +98,17 @@ const reload = () => window.location.reload()
       <AccountMenu v-if="session.user" />
     </header>
     <main class="content">
-      <p v-if="session.demo" class="demo-note">Bản demo với dữ liệu giả lập, đặt lại sau mỗi {{ session.demo.reset_hours }} giờ. Một số thao tác bị khóa.</p>
+      <p v-if="session.demo?.browser" class="demo-note demo-local">
+        <span>Chế độ demo — Dữ liệu được lưu trên trình duyệt này.</span>
+        <button type="button" class="link" @click="confirming = true">Khôi phục dữ liệu</button>
+      </p>
+      <p v-else-if="session.demo" class="demo-note">Bản demo với dữ liệu giả lập, đặt lại sau mỗi {{ session.demo.reset_hours }} giờ. Một số thao tác bị khóa.</p>
       <p v-if="session.notice" class="alert alert-error" role="alert">{{ session.notice }}</p>
-      <RouterView :key="route.path" />
+      <RouterView :key="`${epoch}:${route.path}`" />
     </main>
   </div>
+  <ConfirmDialog v-if="confirming" title="Khôi phục dữ liệu demo?" confirm-label="Khôi phục" danger :busy="resetting" @confirm="reset" @cancel="confirming = false">
+    <p>Mọi thay đổi bạn đã làm trên trình duyệt này sẽ bị xóa, thay bằng dữ liệu mẫu ban đầu.</p>
+  </ConfirmDialog>
   <ToastHost />
 </template>

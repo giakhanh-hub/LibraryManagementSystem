@@ -3,6 +3,7 @@
 .content { min-width: 0; padding: 0 var(--gutter) 56px; }
 .content > .alert, .content > .demo-note { margin: 16px 0 0; }
 .demo-note { padding: 8px 12px; border-radius: var(--r); background: var(--mark-wash); color: var(--soft); font-size: 14.5px; }
+.demo-local { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
 .btn.menu-toggle, .scrim { display: none; }
 
 .shell.desk { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 100dvh; }
