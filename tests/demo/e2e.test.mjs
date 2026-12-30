@@ -1,6 +1,7 @@
 // The browser demo in real browsers: the production build, served with the headers of web/vercel.json.
 // No PHP, database or Python is running, and any request to /api counts as a failure.
 //   node --test tests/demo/e2e.test.mjs
+// DEMO_URL       test a deployed copy instead of a local build (use DEMO_MODEL=1 for the model)
 // DEMO_BROWSER   chromium (default), chrome, msedge, firefox or webkit
 // DEMO_MODEL=1   also run the real search model (135 MB from huggingface.co), or give
 // DEMO_MODEL_DIR a folder that already holds its three files
@@ -33,10 +34,10 @@ const problems = []
 const requests = []
 
 before(async () => {
-  if (!process.env.DEMO_SKIP_BUILD) {
+  if (!process.env.DEMO_SKIP_BUILD && !process.env.DEMO_URL) {
     execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'demo'], { cwd: join(root, 'web'), stdio: 'pipe' })
   }
-  server = await serve(PORT, LOCAL_MODEL)
+  server = process.env.DEMO_URL ? { url: process.env.DEMO_URL.replace(/\/$/, ''), close() {} } : await serve(PORT, LOCAL_MODEL)
   browser = await playwright[ENGINE].launch({ channel: CHANNEL })
   files = temporaryDirectory()
 })
@@ -66,6 +67,11 @@ function watch(tab) {
 }
 
 const go = (path, tab = page) => tab.goto(`${server.url}/#${path}`)
+// the router follows the address only once the first screen is up, which takes longer over a real network
+const reload = async (tab = page) => {
+  await tab.reload()
+  await tab.locator('main h1').first().waitFor()
+}
 const see = (text, tab = page) => tab.getByText(text, { exact: false }).first().waitFor()
 const button = (name, tab = page) => tab.getByRole('button', { name, exact: true })
 const figure = label => page.locator('.figures > div', { has: page.getByText(label, { exact: true }) }).locator('dd').first().innerText()
@@ -142,13 +148,11 @@ describe(`a visitor on ${NAME}`, () => {
     await scan(copy.barcode)
     await see('Sách đang chọn (1)')
     await button('Cho mượn 1 cuốn').click()
-    await see('Phiếu mượn')
+    await see(`Đã cho ${reader.full_name} mượn 1 cuốn.`)
     const open = async () => (await stored()).loans.filter(l => l.copy_id === copy.id && l.returned_on === null).length
     assert.equal(await open(), 1)
 
-    await page.reload()
-    // the router follows the address once the first screen is up
-    await page.locator('.account-button').waitFor()
+    await reload()
     await go(`/ban-sao/${copy.id}`)
     await see(reader.full_name)
 
@@ -252,7 +256,7 @@ describe(`a visitor on ${NAME}`, () => {
         transaction.oncomplete = () => { db.close(); resolve() }
       }
     }))
-    await page.reload()
+    await reload()
     await see('Bản demo có dữ liệu mới')
   })
 
@@ -404,7 +408,7 @@ test('searches by meaning with the model running in the page', { skip: !WITH_MOD
 test('asks no server for data and reports no errors', () => {
   const api = requests.filter(url => url.startsWith(server.url) && new URL(url).pathname.startsWith('/api'))
   assert.deepEqual(api, [])
-  const elsewhere = [...new Set(requests.map(url => new URL(url)).filter(url => url.protocol.startsWith('http') && url.hostname !== '127.0.0.1').map(url => url.hostname))]
+  const elsewhere = [...new Set(requests.map(url => new URL(url)).filter(url => url.protocol.startsWith('http') && url.hostname !== new URL(server.url).hostname).map(url => url.hostname))]
   // Hugging Face sends the model on from its own download hosts
   assert.deepEqual(elsewhere.filter(host => host !== 'huggingface.co' && !host.endsWith('.hf.co')), [])
   assert.deepEqual(problems, [])
