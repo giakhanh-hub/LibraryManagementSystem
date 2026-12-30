@@ -19,7 +19,7 @@
 
   --sans: "Geist", "Geist fallback", "Geist fallback Arial", "Geist fallback Roboto", sans-serif;
   --r-s: 4px; --r: 6px; --r-l: 10px;
-  --gutter: 24px; --rail: 224px; --head: 60px;
+  --gutter: 24px; --rail: 244px; --head: 60px;
 
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-drawer: cubic-bezier(.32, .72, 0, 1);
