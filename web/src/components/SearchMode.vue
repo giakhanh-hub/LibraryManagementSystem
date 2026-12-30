@@ -1,10 +1,11 @@
 <script setup>
-defineProps({ modelValue: String })
+defineProps({ modelValue: { type: String, required: true } })
 defineEmits(['update:modelValue'])
+const modes = [['keyword', 'Theo từ khóa'], ['semantic', 'Theo ngữ nghĩa']]
 </script>
+
 <template>
-  <select class="input" aria-label="Phương pháp tìm kiếm" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
-    <option value="keyword">Tìm kiếm thông thường</option>
-    <option value="semantic">Tìm theo ngữ nghĩa</option>
-  </select>
+  <div class="switch search-mode" role="group" aria-label="Phương pháp tìm kiếm">
+    <button v-for="[value, label] in modes" :key="value" type="button" :aria-pressed="modelValue === value" @click="modelValue !== value && $emit('update:modelValue', value)">{{ label }}</button>
+  </div>
 </template>

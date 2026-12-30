@@ -79,6 +79,8 @@ export function useList(path, defaults) {
     watch(() => filters[key], value => {
       clearTimeout(typing)
       if (value === (route.query[key] ?? defaults[key])) return
+      // a description is sent when it is finished, not while it is typed
+      if (filters.mode === 'semantic') return
       typing = setTimeout(() => go({ [key]: value, page: 1 }), 350)
     })
   }

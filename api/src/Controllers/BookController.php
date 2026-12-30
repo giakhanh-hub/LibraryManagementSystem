@@ -87,11 +87,10 @@ final class BookController
 
     public static function catalogue(Request $request): array
     {
-        if ($request->query('mode') === 'semantic') {
+        // with nothing described there is nothing to rank, so the plain list is the right answer
+        if ($request->query('mode') === 'semantic' && $request->query('q', 300) !== '') {
             $result = \Library\SemanticSearch::search($request);
             if ($result !== null) return [200, $result];
-            // Keep the complete query for the keyword fallback as well.
-            $request->query('q', 300);
             return [200, self::listing($request, ($_GET['available'] ?? '') === '1' ? ['available'] : [])
                 + ['search_mode' => 'keyword', 'search_notice' => 'Tìm theo ngữ nghĩa chưa sẵn sàng. Đang dùng tìm kiếm thông thường.']];
         }

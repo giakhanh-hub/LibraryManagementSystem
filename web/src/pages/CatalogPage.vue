@@ -1,12 +1,13 @@
 <script setup>
 import { LayoutGrid, Rows3 } from '@lucide/vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
 import BookCards from '../components/BookCards.vue'
 import BookCover from '../components/BookCover.vue'
 import BookRecord from '../components/BookRecord.vue'
 import Pager from '../components/Pager.vue'
+import SearchMode from '../components/SearchMode.vue'
 import StateBlock from '../components/StateBlock.vue'
 import { formatDate } from '../lib/format'
 import { session } from '../lib/session'
@@ -15,9 +16,15 @@ import { request } from '../services/api'
 
 const route = useRoute()
 const router = useRouter()
-const { filters, data, loading, error, reload, search, setPage, setLimit, refreshing, filtered, clear } = useList('/api/catalogue', { category_id: '', q: '', available: false, sort: 'newest' })
+const { filters, data, loading, error, reload, search, setPage, setLimit, refreshing, filtered, clear } = useList('/api/catalogue', { category_id: '', q: '', available: false, sort: 'newest', mode: 'keyword' })
 const categories = ref([])
 watch(data, value => { if (value) categories.value = value.categories })
+const semantic = computed(() => filters.mode === 'semantic')
+const ranked = computed(() => data.value?.search_mode === 'semantic')
+function pickMode(mode) {
+  filters.mode = mode
+  search()
+}
 function pickTopic(id) {
   filters.category_id = id
   search()
@@ -73,13 +80,16 @@ const availability = book => book.available
   <section>
     <div class="page-head"><h1>Tra cứu sách</h1></div>
     <form class="catalog-search" role="search" @submit.prevent="search">
-      <input v-model="filters.q" name="q" class="input grow" maxlength="100" aria-label="Từ khóa" placeholder="Tên sách, tác giả hoặc ISBN" enterkeyhint="search" />
+      <SearchMode :model-value="filters.mode" @update:model-value="pickMode" />
+      <input v-model="filters.q" name="q" class="input grow" :maxlength="semantic ? 300 : 100" aria-label="Từ khóa" :placeholder="semantic ? 'Ví dụ: sách giúp tôi học cách quản lý chi tiêu' : 'Tên sách, tác giả hoặc ISBN'" enterkeyhint="search" />
       <select v-model="filters.category_id" name="category_id" class="input narrow" aria-label="Thể loại" @change="search">
         <option value="">Mọi thể loại</option>
         <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
       </select>
       <button type="submit" class="btn btn-primary">Tìm kiếm</button>
+      <p v-if="semantic" class="hint search-hint">Mô tả điều bạn muốn đọc bằng một câu, rồi nhấn Tìm kiếm. Sách sát nghĩa nhất đứng trước.</p>
     </form>
+    <p v-if="data?.search_notice" class="alert" role="status">{{ data.search_notice }}</p>
     <p v-if="detailError && !detail" class="alert alert-error" role="alert">{{ detailError }}</p>
     <div class="catalog">
       <nav class="topic-list" aria-label="Lọc theo thể loại">
@@ -95,7 +105,7 @@ const availability = book => book.available
               <p class="count">Số sách tìm thấy: <strong>{{ data.total }}</strong></p>
               <div class="toolbar-end">
                 <label><input v-model="filters.available" type="checkbox" @change="search" /> Chỉ sách còn trên kệ</label>
-                <select v-model="filters.sort" name="sort" class="input" aria-label="Sắp xếp" @change="search">
+                <select v-if="!ranked" v-model="filters.sort" name="sort" class="input" aria-label="Sắp xếp" @change="search">
                   <option value="newest">Mới nhập trước</option>
                   <option value="title">Theo tên sách</option>
                   <option value="author">Theo tác giả</option>
@@ -111,6 +121,7 @@ const availability = book => book.available
               <li v-for="book in data.items" :key="book.id" :class="{ gone: !book.available }">
                 <button type="button" class="open" @click="open(book.id)"><BookCover :cover="book.cover ?? ''" :name="book.name" /><span class="card-title" :title="book.name">{{ book.name }}</span></button>
                 <small>{{ book.author }}</small>
+                <p v-if="ranked && book.description" class="card-text">{{ book.description }}</p>
                 <p class="card-foot"><span :class="book.available ? 'in-stock' : 'no-stock'">{{ availability(book) }}</span><span v-if="book.shelves" class="shelf" :aria-label="`Kệ ${book.shelves}`">{{ book.shelves }}</span></p>
               </li>
             </ul>
@@ -119,7 +130,7 @@ const availability = book => book.available
               <tbody>
                 <tr v-for="book in data.items" :key="book.id">
                   <td data-label="Sách" data-lead><div class="with-cover"><BookCover class="small" :cover="book.cover ?? ''" /><div><button type="button" class="row-title" @click="open(book.id)">{{ book.name }}</button><small class="sub">{{ book.author }}</small></div></div></td>
-                  <td data-label="Thể loại">{{ book.category_name }}</td>
+                  <td data-label="Thể loại">{{ book.category_name }}<small v-if="ranked && book.description" class="sub card-text">{{ book.description }}</small></td>
                   <td data-label="Kệ"><span v-if="book.shelves" class="shelf">{{ book.shelves }}</span><template v-else>—</template></td>
                   <td data-label="Số bản"><span class="tag" :class="{ 'tag-ok': book.available }">{{ availability(book) }}</span></td>
                 </tr>

@@ -9,7 +9,7 @@ test('semantic catalogue browser search and empty result', { skip: !process.env.
   try {
     const page = await browser.newPage()
     await page.goto(process.env.SEMANTIC_WEB_URL + '/#/tra-cuu')
-    await page.getByLabel('Phương pháp tìm kiếm').selectOption('semantic')
+    await page.getByRole('button', { name: 'Theo ngữ nghĩa' }).click()
     await page.getByLabel('Từ khóa', { exact: true }).fill('Tôi muốn học Python nhưng chưa biết lập trình')
     await page.getByRole('button', {name:'Tìm kiếm',exact:true}).click()
     await page.getByText('Lập trình Python qua dự án nhỏ',{exact:true}).first().waitFor()
