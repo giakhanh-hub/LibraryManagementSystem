@@ -24,6 +24,12 @@ final class Demo
         return in_array("$method " . preg_replace('#(?<=/)\d+(?=/|$)#', '{id}', $route), self::WRITES, true);
     }
 
+    /** Free text typed by one visitor would be read by the next, so the demo keeps a fixed line instead. */
+    public static function text(?string $typed): ?string
+    {
+        return $typed === null || $typed === '' || !self::on() ? $typed : 'Bản demo không lưu nội dung ghi chú.';
+    }
+
     /** Shown on every screen. DEMO_PASSWORD is public here by design. */
     public static function notice(): array
     {
