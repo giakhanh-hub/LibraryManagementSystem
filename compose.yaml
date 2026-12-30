@@ -22,12 +22,31 @@ x-api: &api
     MAIL_USER: ${MAIL_USER:-}
     MAIL_PASS: ${MAIL_PASS:-}
     MYSQLDUMP: mariadb-dump
+    SEMANTIC_URL: http://semantic:8000
+    SEMANTIC_KEY: ${SEMANTIC_KEY:-}
   volumes:
     - uploads:/srv/app/api/storage/uploads
     - logs:/srv/app/api/storage/logs
     - backups:/srv/app/backups
 
 services:
+  semantic:
+    profiles: [ai]
+    build:
+      context: .
+      dockerfile: semantic/Dockerfile
+    environment:
+      SEMANTIC_KEY: ${SEMANTIC_KEY:-}
+    volumes:
+      - semantic-index:/data
+    mem_limit: 2g
+    cpus: 2
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 15s
+      start_period: 90s
+      retries: 5
   db:
     image: mariadb:10.11
     restart: unless-stopped
@@ -89,6 +108,7 @@ services:
       interval: 15s
 
 volumes:
+  semantic-index:
   database:
   uploads:
   logs:

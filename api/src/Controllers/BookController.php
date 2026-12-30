@@ -59,7 +59,7 @@ final class BookController
             $where[] = 'b.category_id = ?';
             $values[] = $category;
         }
-        $keyword = $request->query('q');
+        $keyword = $request->query('q', ($_GET['mode'] ?? '') === 'semantic' ? 300 : 100);
         if ($keyword !== '') {
             $book = Text::matching(['b.title', 'b.authors', 'b.isbn', 'b.publisher', 'b.keywords', 'b.summary', 'b.shelf', 'c.title'], $keyword, $values);
             $copy = Text::matching(['k.copy_code', 'k.barcode', 'k.shelf'], $keyword, $values);
@@ -87,6 +87,14 @@ final class BookController
 
     public static function catalogue(Request $request): array
     {
+        if ($request->query('mode') === 'semantic') {
+            $result = \Library\SemanticSearch::search($request);
+            if ($result !== null) return [200, $result];
+            // Keep the complete query for the keyword fallback as well.
+            $request->query('q', 300);
+            return [200, self::listing($request, ($_GET['available'] ?? '') === '1' ? ['available'] : [])
+                + ['search_mode' => 'keyword', 'search_notice' => 'Tìm theo ngữ nghĩa chưa sẵn sàng. Đang dùng tìm kiếm thông thường.']];
+        }
         return [200, self::listing($request, ($_GET['available'] ?? '') === '1' ? ['available'] : [])];
     }
 

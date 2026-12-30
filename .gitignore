@@ -11,3 +11,8 @@ api/storage/uploads/*/*
 !api/storage/uploads/*/.gitkeep
 api/storage/logs/
 api/storage/cache/
+__pycache__/
+*.pyc
+semantic/.venv/
+semantic/*.sqlite*
+semantic/model/
