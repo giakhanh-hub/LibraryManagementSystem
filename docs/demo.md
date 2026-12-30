@@ -49,18 +49,7 @@ docker compose -f compose.yaml -f deploy/compose.demo.yaml up -d --build --wait 
 
 ## Where to host it
 
-The stack is four long-running containers (nginx, PHP, MariaDB, the scheduler), so it wants an ordinary virtual machine rather than a platform for a single web process. Figures were read from the providers' pages on 30 December 2026; check them again before signing up.
-
-| Option | Cost | Fit |
-| --- | --- | --- |
-| [Oracle Cloud Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), Ampere A1 | free: up to 2 OCPUs and 12 GB | Best free fit. An idle instance may be reclaimed, and a quiet demo can count as idle. ARM, so the images must build on arm64 (not tried here) |
-| A small paid VPS with 2 GB or more | a few US dollars a month | Least surprising. Prices not checked |
-| [Google Cloud free tier](https://docs.cloud.google.com/free/docs/free-cloud-features), e2-micro in three US regions | free within limits | Tight on memory for this stack; the trial needs a payment card |
-| [Railway](https://docs.railway.com/reference/pricing/plans) | Free plan, or Hobby at $5 a month | The free plan caps a service at 0.5 GB of memory; needs a service per container |
-| [Render free](https://render.com/docs/free) | free | Not suitable: sleeps after 15 minutes, keeps no files and offers no MariaDB |
-| [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) to your own computer | free | For a short showing only: no uptime promise and a new address each time |
-
-Recommended: the Oracle free machine if signing up works for you, otherwise a small VPS. Creating the account, giving payment details and pointing a domain are for the project owner to do.
+The stack wants an ordinary virtual machine. [Deployment](deployment.md) compares hosts and describes serving the pages from Vercel.
 
 ## Not yet verified
 
