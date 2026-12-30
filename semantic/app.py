@@ -11,6 +11,7 @@ from .index import Index, MODEL, REVISION
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 gate = threading.BoundedSemaphore(1)
+GATE_WAIT = 1.5  # seconds; PHP gives up after 3
 index = None
 
 
@@ -87,7 +88,7 @@ def search(body: Search, x_semantic_key: str = Header(default='')):
     key = os.getenv('SEMANTIC_KEY', '')
     if not key or not hmac.compare_digest(key, x_semantic_key):
         raise HTTPException(403, 'forbidden')
-    if index is None or not gate.acquire(blocking=False):
+    if index is None or not gate.acquire(timeout=GATE_WAIT):
         raise HTTPException(503, 'not ready or busy')
     try:
         if not body.query.strip() or len({b.id for b in body.books}) != len(body.books):

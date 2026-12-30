@@ -24,6 +24,7 @@ x-api: &api
     MYSQLDUMP: mariadb-dump
     SEMANTIC_URL: http://semantic:8000
     SEMANTIC_KEY: ${SEMANTIC_KEY:-}
+    SEMANTIC_RATE_LIMIT: ${SEMANTIC_RATE_LIMIT:-20}
   volumes:
     - uploads:/srv/app/api/storage/uploads
     - logs:/srv/app/api/storage/logs

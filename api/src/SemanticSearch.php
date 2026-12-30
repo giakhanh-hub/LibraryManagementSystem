@@ -13,10 +13,11 @@ final class SemanticSearch
     {
         $query = $request->query('q', 300);
         if ($query === '') return null;
-        Throttle::take('semantic:' . Throttle::address(), 20, 60);
         $url = Config::get('SEMANTIC_URL');
         $key = Config::get('SEMANTIC_KEY');
         if ($url === '' || $key === '') return null;
+        // counted only when a model call would follow
+        Throttle::take('semantic:' . Throttle::address(), max(1, (int) Config::get('SEMANTIC_RATE_LIMIT', '20')), 60);
         try {
             $books = Database::all("SELECT b.id, b.title, b.authors AS author, c.title AS category,
                 COALESCE(b.keywords, '') AS keywords, COALESCE(b.summary, '') AS summary
