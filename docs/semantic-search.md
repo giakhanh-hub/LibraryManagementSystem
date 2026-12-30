@@ -20,7 +20,7 @@ Encode dùng tiền tố `query: ` và `passage: `, batch 16, chuẩn hóa vecto
 
 SQLite chỉ làm kho lưu ID, fingerprint nội dung, phiên bản và vector float32. NumPy thực hiện xếp hạng, không dùng vector database. Mỗi truy vấn PHP lấy snapshot danh mục được phép cung cấp, Python so fingerprint và chỉ encode sách thay đổi. Sách bị xóa/ngừng cung cấp bị loại khỏi cache trong giao dịch tiếp theo. PHP lọc lại sách đang có bản in_service trước khi trả kết quả.
 
-Đây là đồng bộ lười trước mỗi lần tìm kiếm, không có job chạy ngay tại thời điểm lưu sách. Index và mô hình có phiên bản. Cache tồn tại qua restart bằng volume. Vector lỗi được tính lại; SQLite hỏng được chuyển sang `.corrupt` và tạo mới khi khởi động. Giao dịch SQLite bảo vệ dữ liệu khi tiến trình bị ngắt.
+Index được đồng bộ trước mỗi lần tìm kiếm, và scheduler chạy lại lệnh đồng bộ 15 phút một lần khi có `SEMANTIC_KEY`. Không có job chạy ngay tại thời điểm lưu sách. Index và mô hình có phiên bản. Cache tồn tại qua restart bằng volume. Vector lỗi được tính lại; SQLite hỏng được chuyển sang `.corrupt` và tạo mới khi khởi động. Giao dịch SQLite bảo vệ dữ liệu khi tiến trình bị ngắt.
 
 Làm nóng hoặc đồng bộ trước giờ sử dụng bằng `docker compose exec api php /srv/app/api/bin/semantic-index.php`. Thêm `--rebuild` để tính lại toàn bộ. Lần đầu tạo index có thể vượt timeout 3 giây của PHP, khi đó ứng dụng tìm từ khóa và có thông báo. Dùng CLI warmup để tránh trải nghiệm này.
 
@@ -28,11 +28,31 @@ Làm nóng hoặc đồng bộ trước giờ sử dụng bằng `docker compose
 
 Đặt `SEMANTIC_KEY` thành chuỗi bí mật ngẫu nhiên trong `.env` rồi chạy `docker compose --profile ai up -d --build`. Healthcheck là `/health`, trả 503 khi mô hình chưa sẵn sàng. Service AI không publish cổng host, frontend chỉ truy cập PHP. Chỉ có model download trong giai đoạn build cần Internet, runtime dùng `local_files_only` và `HF_HUB_OFFLINE=1`.
 
-Không bật profile AI thì ứng dụng chính vẫn chạy. Nếu URL/key rỗng, AI lỗi, bận hoặc timeout thì PHP tự dùng tìm kiếm thường. Rate limit 20 lần/phút/IP cho truy vấn ngữ nghĩa, tối đa 300 ký tự. API nội bộ yêu cầu key, tối đa 10.000 sách và 8 MiB request, từ chối trường ngoài danh mục, một tác vụ embedding đồng thời, lỗi không log nội dung truy vấn. Không coi cấu hình nội bộ này là thiết kế triển khai public AI service.
+Không bật profile AI thì ứng dụng chính vẫn chạy. Nếu URL/key rỗng, AI lỗi, bận hoặc timeout thì PHP tự dùng tìm kiếm thường. Giới hạn mặc định 20 lần/phút/IP cho truy vấn ngữ nghĩa (đổi bằng `SEMANTIC_RATE_LIMIT`), tối đa 300 ký tự. API nội bộ yêu cầu key, tối đa 10.000 sách và 8 MiB request, từ chối trường ngoài danh mục, một tác vụ embedding tại một thời điểm (yêu cầu đến sau đợi tối đa 1,5 giây rồi mới nhận 503), lỗi không log nội dung truy vấn. Không publish service này ra Internet. Cách đặt nó phía sau Vercel nằm ở [deployment](deployment.md).
 
 Local demo dùng Vue `http://127.0.0.1:5174/#/tra-cuu` proxy PHP Docker `http://localhost:8080`. Override local trong `.local/semantic-compose.yaml` chỉ dành cho demo. Không dùng khóa demo khi triển khai.
 
-## Đánh giá thực nghiệm
+## Đánh giá trên tập độc lập
+
+`semantic/queries-eval.json` gồm 61 truy vấn viết từ danh mục demo, 51 truy vấn có sách phù hợp và 10 không có. Tệp được commit trước lần chạy đầu tiên. Ngưỡng 0,875 và cách ghép hybrid giữ nguyên, không chỉnh sau khi xem kết quả. Nhãn do người triển khai gán, chưa có thủ thư hay người dùng độc lập duyệt, nên "độc lập" ở đây chỉ có nghĩa là không dùng để chỉnh tham số.
+
+Đo ngày 30/12/2026 trên bản clone sạch chạy Docker Desktop, 96 đầu sách còn bản đang phục vụ. Hybrid đo qua đúng đường PHP mà trang web dùng.
+
+| Phương pháp | Precision@5 | Recall@5 | MRR | NDCG@5 | p50 | p95 | Từ chối đúng |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Keyword | 0,094 | 0,323 | 0,354 | 0,335 | 22 ms | 31 ms | 10/10 |
+| Semantic | 0,055 | 0,190 | 0,255 | 0,213 | 37 ms | 44 ms | 10/10 |
+| Hybrid | 0,114 | 0,365 | 0,433 | 0,393 | 46 ms | 58 ms | 10/10 |
+
+Hybrid vẫn là lựa chọn tốt nhất trong ba cách, nhưng chất lượng còn thấp: chỉ 22/51 truy vấn có sách phù hợp trong 5 kết quả đầu, và 27/51 truy vấn không trả về gì. Theo nhóm (NDCG@5 của hybrid): tên sách 1,00; chủ đề 0,71; không dấu 0,59 (toàn bộ nhờ từ khóa, semantic đạt 0); diễn đạt nhu cầu 0,10; đồng nghĩa 0,09; lỗi chính tả 0. Nghĩa là phần "hiểu câu mô tả" hiện đóng góp rất ít.
+
+Nguyên nhân nhiều khả năng nhất là ngưỡng 0,875 quá chặt: nó được chọn để không trả kết quả lạc đề, và loại luôn phần lớn sách đúng. Mô tả sách demo từ số 25 trở đi theo cùng một câu mẫu cũng làm các vector gần nhau. Muốn chỉnh ngưỡng thì phải coi tập 61 truy vấn này là tập phát triển và viết một tập kiểm tra mới.
+
+Tài nguyên trên cùng lần chạy: service AI 677–733 MiB RAM, cả stack khoảng 0,9 GiB; khởi động lại service đến khi healthy mất 11 giây; lần tìm đầu sau đó 54 ms, các lần sau 32–34 ms (vector đã lưu trong volume). Image AI 2,8 GB. Chưa đo tải nhiều người dùng cùng lúc.
+
+Chạy lại: xuất các đầu sách còn bản đang phục vụ (sáu trường danh mục và id), rồi `SEMANTIC_KEY=... python -m semantic.evaluate --queries semantic/queries-eval.json --catalogue <export.json> --api http://127.0.0.1:8080 --service <URL service AI>`. Từng truy vấn, ID và thời gian nằm trong `docs/semantic-search-results-independent.json`.
+
+## Đánh giá trên tập phát triển
 
 `semantic/queries.json` gồm 16 truy vấn, 10 có sách phù hợp và 6 không có. Nhãn 0–3 được người triển khai đối chiếu tên/mô tả danh mục, chưa được thủ thư hoặc người dùng độc lập duyệt. Đây là bộ nhãn sơ bộ, không phải bộ chuẩn đã xác nhận bởi chuyên gia. Dữ liệu 100 đầu sách export local là giả lập, mô tả ngắn, có hai đầu sách thử. Snapshot được phép hiển thị trong service tích hợp có 98 đầu sách.
 
@@ -58,6 +78,6 @@ Ba unit test Python và hai API/E2E Semantic Search đã qua. `SEMANTIC_DOCKER_T
 
 `SEMANTIC_DEMO_URL=http://localhost:8080 SEMANTIC_WEB_URL=http://127.0.0.1:5174 node --test tests/semantic.test.mjs` kiểm tra ID, khả dụng mới nhất, giới hạn truy vấn và trình duyệt. Bộ này yêu cầu danh mục demo có sách Python. Các suite khác dùng MariaDB test riêng cổng 3311, không reset database chính.
 
-Regression đã qua 95 quy tắc PHP, API 38, nghiệp vụ 28, security 19, account-security 16, upgrade 1. E2E hiện tại 21/23; hai lỗi trong UI đang chỉnh từ trước gồm locator Sửa thể loại khớp nhiều dòng và HistoryPage tham chiếu `filtered` chưa khai báo. Giữ nguyên các phần đó vì ngoài Semantic Search. Production build qua. Docker profile AI build/run và restart cache đã thử thực tế; lỗi thiếu username PyTorch đã được sửa bằng user Linux có home directory.
+Regression đã qua 95 quy tắc PHP, API 38, nghiệp vụ 28, security 20, account-security 16, upgrade 1. E2E 29/29 sau khi gộp giao diện mới. Production build qua. Docker profile AI build/run và restart cache đã thử thực tế; lỗi thiếu username PyTorch đã được sửa bằng user Linux có home directory.
 
-Còn thiếu đánh giá nhãn độc lập, load test kéo dài, đo peak RAM, benchmark các mô hình thay thế và CI chạy thật mô hình. Ngưỡng có thể bỏ sót kết quả và không bảo đảm loại hết mọi truy vấn lạc đề. Không có dữ liệu nghiệp vụ hoặc tài khoản được gửi tới dịch vụ AI bên ngoài.
+Còn thiếu nhãn do người khác duyệt, load test kéo dài, đo peak RAM và benchmark các mô hình thay thế. Workflow CI có job chạy mô hình thật nhưng chưa được chạy trên GitHub. Ngưỡng có thể bỏ sót kết quả và không bảo đảm loại hết mọi truy vấn lạc đề. Không có dữ liệu nghiệp vụ hoặc tài khoản được gửi tới dịch vụ AI bên ngoài.

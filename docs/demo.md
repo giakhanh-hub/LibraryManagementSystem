@@ -53,4 +53,4 @@ The stack wants an ordinary virtual machine. [Deployment](deployment.md) compare
 
 ## Not yet verified
 
-The demo mode, the reset and the request limit were run with Docker Desktop. The Caddy service and a real certificate have not been run.
+The demo mode, the reset, the request limit and Caddy with its own local certificate were run with Docker Desktop. A public certificate has not been obtained.

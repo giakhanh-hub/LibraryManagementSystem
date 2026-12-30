@@ -1,6 +1,6 @@
 # Public demo: pages on Vercel, everything else on one machine
 
-Nothing described here has been deployed yet. The backend setup was rehearsed with Docker Desktop; Vercel itself, a real certificate and a cloud machine have not been used.
+Nothing described here has been deployed yet. The setup was rehearsed with Docker Desktop from a clean clone, with a small local server standing in for Vercel's routing. Vercel itself, a public certificate and a cloud machine have not been used.
 
 ## Architecture
 
