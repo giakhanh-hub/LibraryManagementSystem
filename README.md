@@ -4,7 +4,7 @@ A full-stack library management system built with Vue 3, PHP and MariaDB. It han
 
 ## Live Demo
 
-The online demo runs in Browser Demo Mode. It has not been published yet; [the steps to deploy it](docs/browser-demo.md#deploy-to-vercel) take a few minutes.
+Try it at **https://library-management-demo-peach.vercel.app**. Choose the librarian or the reader; no account or password is needed. It runs in Browser Demo Mode on Vercel ([how it is deployed](docs/browser-demo.md#deploy-to-vercel)).
 
 ## Browser Demo Mode
 

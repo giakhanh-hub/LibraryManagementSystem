@@ -106,6 +106,14 @@ The demo is a static site, so it fits the Hobby plan, which is free and meant fo
 
 The build reads the sample book covers from `db/demo/covers`, outside the root directory. Vercel includes such files by default; if the build cannot find them, turn on **Include files outside the root directory** in the project settings.
 
+Vercel builds the default branch on import, so the demo has to be there, or the production branch has to be changed in the project settings. The published copy was uploaded with `vercel deploy --prod` from a clean clone, so a push does not update it.
+
+The browser tests can check a published copy:
+
+```sh
+DEMO_URL=https://library-management-demo-peach.vercel.app DEMO_MODEL=1 node --test tests/demo/e2e.test.mjs
+```
+
 To put the full stack behind Vercel instead, see [deployment](deployment.md).
 
 ## Refresh the sample data
