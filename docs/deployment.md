@@ -1,5 +1,7 @@
 # Public demo: pages on Vercel, everything else on one machine
 
+This is for running the full stack in public. The demo that needs no backend is described in [browser demo](browser-demo.md), and `web/vercel.json` is set up for that one.
+
 Nothing described here has been deployed yet. The setup was rehearsed with Docker Desktop from a clean clone, with a small local server standing in for Vercel's routing. Vercel itself, a public certificate and a cloud machine have not been used.
 
 ## Architecture
@@ -61,7 +63,7 @@ Check it: `https://HOST/api/session` without the secret must answer 403, and wit
 
 ## Create the Vercel project
 
-1. Import the GitHub repository and set **Root Directory** to `web`. `web/vercel.json` sets the build.
+1. Replace `web/vercel.json` with `deploy/vercel-proxy.json` on the branch you deploy, which builds the front end for the PHP API and forwards requests to it. Import the GitHub repository and set **Root Directory** to `web`.
 2. Add two environment variables for **Production only**:
    - `BACKEND_ORIGIN`: `https://HOST`
    - `ORIGIN_SECRET`: the same value as on the machine
