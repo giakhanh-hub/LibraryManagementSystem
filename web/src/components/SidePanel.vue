@@ -9,6 +9,6 @@ const wide = useWide()
 </script>
 
 <template>
-  <aside v-if="wide" class="side-panel" :aria-label="title"><slot /></aside>
+  <aside v-if="wide" class="side-panel" :aria-label="title"><h2 class="sr-only">{{ title }}</h2><slot /></aside>
   <AppModal v-else-if="open" :title="title" sheet @close="$emit('close')"><slot /></AppModal>
 </template>

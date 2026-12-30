@@ -1,15 +1,17 @@
 <script setup>
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import FilePicker from '../components/FilePicker.vue'
+import SecretInput from '../components/SecretInput.vue'
 import Thumb from '../components/Thumb.vue'
 import { READER_TYPES } from '../lib/format'
 import { formData } from '../lib/forms'
+import { toast } from '../lib/toast'
 import { assetUrl, loadSession, request } from '../services/api'
 
 const profile = ref(null)
 const loadError = ref('')
-const info = reactive({ name: '', avatar: null, busy: false, errors: {}, feedback: null })
-const secret = reactive({ current_password: '', password: '', password_confirm: '', busy: false, errors: {}, feedback: null })
+const info = reactive({ name: '', avatar: null, busy: false, errors: {}, failure: '' })
+const secret = reactive({ current_password: '', password: '', password_confirm: '', busy: false, errors: {}, failure: '' })
 const preview = ref('')
 const saves = ref(0) // a new key empties the file input
 
@@ -32,14 +34,14 @@ function pick(event) {
 async function send(form, action, success) {
   form.busy = true
   form.errors = {}
-  form.feedback = null
+  form.failure = ''
   try {
     const result = await action()
-    form.feedback = { tone: 'success', text: success }
+    toast(success)
     return result
   } catch (failure) {
     form.errors = failure.errors ?? {}
-    form.feedback = { tone: 'error', text: failure.message }
+    form.failure = failure.message
   } finally {
     form.busy = false
   }
@@ -69,10 +71,10 @@ const PASSWORD_FIELDS = [['current_password', 'Mật khẩu hiện tại'], ['pa
     <p v-else-if="!profile" class="state" role="status">Đang tải…</p>
     <template v-else>
       <h2>Thông tin tài khoản</h2>
-      <p v-if="info.feedback" class="alert" :class="`alert-${info.feedback.tone}`" role="status">{{ info.feedback.text }}</p>
+      <p v-if="info.failure" class="alert alert-error" role="alert">{{ info.failure }}</p>
       <dl class="summary">
         <dt>Email</dt><dd class="break">{{ profile.email }}</dd>
-        <dt>Mã</dt><dd>{{ profile.member_code || '(chưa cấp)' }}</dd>
+        <dt>Mã</dt><dd>{{ profile.member_code || 'Chưa cấp' }}</dd>
         <dt>Phân loại</dt><dd>{{ READER_TYPES[profile.type] }}</dd>
       </dl>
       <form class="form profile-info" novalidate @submit.prevent="saveInfo">
@@ -93,11 +95,11 @@ const PASSWORD_FIELDS = [['current_password', 'Mật khẩu hiện tại'], ['pa
       </form>
 
       <h2>Đổi mật khẩu</h2>
-      <p v-if="secret.feedback" class="alert" :class="`alert-${secret.feedback.tone}`" role="status">{{ secret.feedback.text }}</p>
+      <p v-if="secret.failure" class="alert alert-error" role="alert">{{ secret.failure }}</p>
       <form class="form profile-password" novalidate @submit.prevent="savePassword">
         <div v-for="[name, label] in PASSWORD_FIELDS" :key="name" class="field">
           <label class="label" :for="name">{{ label }}</label>
-          <div><input :id="name" v-model="secret[name]" :name="name" type="password" class="input"
+          <div><SecretInput :id="name" v-model="secret[name]" :name="name"
               :autocomplete="name === 'current_password' ? 'current-password' : 'new-password'" :aria-invalid="!!secret.errors[name]" />
             <p v-if="secret.errors[name]" class="field-error">{{ secret.errors[name] }}</p></div>
         </div>

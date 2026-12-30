@@ -15,8 +15,8 @@ const emit = defineEmits(['confirm', 'cancel'])
     <slot />
     <div class="actions">
       <button type="button" class="btn" :disabled="busy" @click="emit('cancel')">Hủy</button>
-      <button type="button" class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" :disabled="busy" @click="emit('confirm')">
-        {{ busy ? 'Đang xử lý…' : confirmLabel }}
+      <button type="button" class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" :disabled="busy" :aria-busy="busy" @click="emit('confirm')">
+        {{ confirmLabel }}
       </button>
     </div>
   </AppModal>

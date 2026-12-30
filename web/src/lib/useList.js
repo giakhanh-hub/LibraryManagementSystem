@@ -1,4 +1,4 @@
-import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { query, request } from '../services/api'
 
@@ -90,8 +90,17 @@ export function useList(path, defaults) {
     controller?.abort()
   })
 
+  // the first answer has no rows to keep; later ones do
+  const filtered = computed(() => Object.keys(toQuery(fromRoute())).some(key => key !== 'page' && key !== 'limit' && key !== 'sort'))
+  function clear() {
+    clearTimeout(typing)
+    go({ ...defaults, page: 1 })
+  }
+
   return {
-    filters, data, loading, error, errors, reload: load,
+    filters, data, error, errors, filtered, clear, reload: load,
+    loading: computed(() => loading.value && !data.value),
+    refreshing: computed(() => loading.value && !!data.value),
     search: () => go({ page: 1 }),
     setPage: page => go({ page }),
     setLimit: limit => go({ limit, page: 1 }),

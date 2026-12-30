@@ -2,12 +2,13 @@
 // The books a reader has at home, with the days left and a way to renew.
 import { ref } from 'vue'
 import { formatDate } from '../lib/format'
+import { toast } from '../lib/toast'
 import { request } from '../services/api'
 import BookBand from './BookBand.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 
 defineProps({ loans: { type: Array, required: true } })
-const emit = defineEmits(['done', 'start'])
+const emit = defineEmits(['done'])
 const pending = ref(null)
 const busy = ref(false)
 
@@ -18,21 +19,19 @@ function used(loan) {
 }
 function ask(loan) {
   pending.value = loan
-  emit('start')
 }
 async function renew() {
   const loan = pending.value
-  let feedback
   busy.value = true
   try {
     const result = await request(`/api/my-loans/${loan.id}/renew`, { method: 'POST' })
-    feedback = { tone: 'success', text: `Đã gia hạn “${loan.book_name}” đến ${formatDate(result.due_on)}.` }
+    toast(`Đã gia hạn “${loan.book_name}” đến ${formatDate(result.due_on)}.`)
   } catch (failure) {
-    feedback = { tone: 'error', text: failure.message }
+    toast(failure.message, 'error')
   }
   busy.value = false
   pending.value = null
-  emit('done', feedback)
+  emit('done')
 }
 </script>
 
@@ -40,13 +39,14 @@ async function renew() {
   <ul class="held-books">
     <li v-for="loan in loans" :key="loan.id">
       <BookBand :book-id="loan.book_id" :name="loan.book_name">
-        <strong>{{ left(loan) }}</strong>
-        <p>Trả trước {{ formatDate(loan.due_on) }}</p>
         <h3>{{ loan.book_name }}</h3>
+        <strong :class="{ 'late-now': loan.late_days }">{{ left(loan) }}</strong>
         <div class="used" aria-hidden="true"><i :style="{ width: `${used(loan)}%` }"></i></div>
-        <small>Mượn {{ formatDate(loan.lent_on) }} · đã gia hạn {{ loan.renewals }}/{{ loan.max_renewals }} lần</small>
-        <button v-if="loan.can_renew" type="button" class="btn btn-light" @click="ask(loan)">Gia hạn</button>
-        <small v-else-if="loan.renew_blocked">{{ loan.renew_blocked.replace(/\.$/, '') }}</small>
+        <small>Trả trước {{ formatDate(loan.due_on) }}, đã gia hạn {{ loan.renewals }}/{{ loan.max_renewals }} lần</small>
+        <div class="held-foot">
+          <button v-if="loan.can_renew" type="button" class="btn" @click="ask(loan)">Gia hạn</button>
+          <small v-else-if="loan.renew_blocked">{{ loan.renew_blocked.replace(/\.$/, '') }}</small>
+        </div>
       </BookBand>
     </li>
   </ul>

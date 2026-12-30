@@ -26,13 +26,12 @@ const line = computed(() => {
 
 <template>
   <BookBand :book-id="job.bookId" :name="job.title">
-    <template v-if="book"><p>Kệ<strong>{{ copy?.shelf || book.shelves || book.shelf || '—' }}</strong></p><small>{{ book.category_name }}</small></template>
+    <h3>{{ job.title }}</h3>
+    <p v-if="book">{{ book.author }}</p>
+    <span class="tag" :class="`tag-${job.tone}`">{{ job.state }}</span>
+    <p v-if="copy?.shelf || book?.shelves || book?.shelf" class="place">Kệ <span class="shelf">{{ copy?.shelf || book.shelves || book.shelf }}</span></p>
   </BookBand>
   <div class="record">
-    <h3 class="record-title">{{ job.title }}</h3>
-    <p v-if="book" class="muted">{{ book.author }}</p>
-    <span class="tag" :class="`tag-${job.tone}`">{{ job.state }}</span>
-
     <template v-if="loan">
       <div class="span" aria-hidden="true">
         <i :style="{ width: `${line.used}%` }"></i><i v-if="loan.late_days" class="over" :style="{ left: `${line.due}%` }"></i><i class="due" :style="{ left: `min(${line.due}%, 100% - 2px)` }"></i>
@@ -50,11 +49,11 @@ const line = computed(() => {
     </div>
     <div v-else class="record-actions"><RouterLink class="btn btn-primary" :to="`/ban-sao/${copy.id}`">Mở bản sao</RouterLink></div>
 
-    <div v-if="person" class="person"><Avatar :name="person.reader_name" /><p>{{ person.reader_name }}<small class="mono">{{ person.member_code || 'Chưa cấp mã' }}</small></p></div>
+    <div v-if="person" class="person"><Avatar :name="person.reader_name" /><p>{{ person.reader_name }}<small class="code">{{ person.member_code || 'Chưa cấp mã' }}</small></p></div>
 
     <dl class="facts">
       <template v-if="loan">
-        <div><dt>Mã bản</dt><dd class="mono">{{ loan.copy_code || 'Chưa ghi' }}</dd></div>
+        <div><dt>Mã bản</dt><dd class="code">{{ loan.copy_code || 'Chưa ghi' }}</dd></div>
         <div><dt>Gia hạn</dt><dd>{{ loan.renewals }} / {{ loan.max_renewals }} lần</dd></div>
         <div v-if="loan.renew_blocked"><dt>Không gia hạn</dt><dd>{{ loan.renew_blocked.replace(/\.$/, '') }}</dd></div>
         <div v-if="loan.note"><dt>Ghi chú</dt><dd>{{ loan.note }}</dd></div>
@@ -62,11 +61,11 @@ const line = computed(() => {
       <template v-else-if="hold">
         <div><dt>Đặt lúc</dt><dd>{{ formatDateTime(hold.created_at) }}</dd></div>
         <div v-if="hold.expires_at"><dt>Giữ đến</dt><dd>{{ formatDateTime(hold.expires_at) }}</dd></div>
-        <div v-if="hold.copy_code"><dt>Bản giữ</dt><dd class="mono">{{ hold.copy_code }}</dd></div>
+        <div v-if="hold.copy_code"><dt>Bản giữ</dt><dd class="code">{{ hold.copy_code }}</dd></div>
         <div v-if="book"><dt>Số bản</dt><dd>{{ book.quantity }} bản, đang mượn {{ book.borrowing }}</dd></div>
       </template>
       <template v-else>
-        <div><dt>Mã bản</dt><dd class="mono">{{ copy.copy_code }}</dd></div>
+        <div><dt>Mã bản</dt><dd class="code">{{ copy.copy_code }}</dd></div>
         <div><dt>Trạng thái</dt><dd>{{ COPY_STATES[copy.state][0] }}</dd></div>
         <div><dt>Tình trạng</dt><dd>{{ CONDITIONS[copy.condition] }}</dd></div>
         <div v-if="copy.note"><dt>Ghi chú</dt><dd>{{ copy.note }}</dd></div>

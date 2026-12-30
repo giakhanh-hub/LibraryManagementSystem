@@ -1,6 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import SecretInput from '../components/SecretInput.vue'
 import { request } from '../services/api'
 
 const route = useRoute()
@@ -41,14 +42,14 @@ async function submit() {
         <div class="field">
           <label class="label" for="password">Mật khẩu mới</label>
           <div>
-            <input id="password" v-model="form.password" name="password" type="password" class="input" autocomplete="new-password" :aria-invalid="!!errors.password" />
+            <SecretInput id="password" v-model="form.password" name="password" autocomplete="new-password" :aria-invalid="!!errors.password" />
             <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
           </div>
         </div>
         <div class="field">
           <label class="label" for="password_confirm">Nhập lại mật khẩu</label>
           <div>
-            <input id="password_confirm" v-model="form.password_confirm" name="password_confirm" type="password" class="input" autocomplete="new-password" :aria-invalid="!!errors.password_confirm" />
+            <SecretInput id="password_confirm" v-model="form.password_confirm" name="password_confirm" autocomplete="new-password" :aria-invalid="!!errors.password_confirm" />
             <p v-if="errors.password_confirm" class="field-error">{{ errors.password_confirm }}</p>
           </div>
         </div>

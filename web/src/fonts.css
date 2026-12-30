@@ -1,31 +1,15 @@
 /* Latin and Vietnamese only; served from the build, no CDN. */
 @font-face {
-  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 400;
-  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-400-normal.woff2") format("woff2");
-  unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB;
+  font-family: "Geist"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9;
 }
 @font-face {
-  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 400;
-  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-400-normal.woff2") format("woff2");
-  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
+  font-family: "Geist"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
 }
-@font-face {
-  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 500;
-  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-500-normal.woff2") format("woff2");
-  unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 500;
-  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-500-normal.woff2") format("woff2");
-  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
-}
-@font-face {
-  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 600;
-  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-600-normal.woff2") format("woff2");
-  unicode-range: U+D, U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301, U+303-304, U+306, U+308-309, U+31B, U+323, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-  font-family: "Be Vietnam Pro"; font-style: normal; font-display: swap; font-weight: 600;
-  src: url("@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-600-normal.woff2") format("woff2");
-  unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-304, U+308-309, U+323, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215;
-}
+/* The font each system has, stretched to the width and height of Geist, so nothing moves when it arrives */
+@font-face { font-family: "Geist fallback"; src: local("Segoe UI"); size-adjust: 102.4%; ascent-override: 98.6%; descent-override: 29.3%; line-gap-override: 0%; }
+@font-face { font-family: "Geist fallback Arial"; src: local("Arial"), local("Helvetica Neue"); size-adjust: 101.2%; ascent-override: 99.8%; descent-override: 29.6%; line-gap-override: 0%; }
+@font-face { font-family: "Geist fallback Roboto"; src: local("Roboto"); size-adjust: 112.3%; ascent-override: 89.9%; descent-override: 26.7%; line-gap-override: 0%; }

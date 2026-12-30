@@ -47,13 +47,12 @@ function go(next) {
           <button v-if="data.unread" type="button" class="btn btn-sm" @click="mark('/api/notifications/read-all')">Đánh dấu đã đọc tất cả</button>
         </div>
         <ul class="plain">
-          <li v-for="item in data.items" :key="item.id">
-            <p :class="{ muted: item.read_at }"><strong v-if="!item.read_at">{{ item.message }}</strong><template v-else>{{ item.message }}</template></p>
-            <small class="muted">{{ formatDateTime(item.created_at) }}</small>
-            <template v-if="!item.read_at">
-              <span class="muted" aria-hidden="true"> · </span>
-              <button type="button" class="link" @click="mark(`/api/notifications/${item.id}/read`)">Đánh dấu đã đọc</button>
-            </template>
+          <li v-for="item in data.items" :key="item.id" :class="{ 'unread-item': !item.read_at }">
+            <p>{{ item.message }}</p>
+            <div class="notice-foot">
+              <small class="muted">{{ formatDateTime(item.created_at) }}</small>
+              <button v-if="!item.read_at" type="button" class="link" @click="mark(`/api/notifications/${item.id}/read`)">Đánh dấu đã đọc</button>
+            </div>
           </li>
         </ul>
         <Pager :data="data" :sizes="false" @page="go" />

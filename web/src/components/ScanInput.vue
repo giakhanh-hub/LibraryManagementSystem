@@ -150,20 +150,20 @@ defineExpose({ focus: () => input.value?.focus() })
 </script>
 
 <template>
-  <div class="scan scanner">
+  <div class="scanner">
     <label :for="id" class="scan-label">{{ label }}</label>
     <form class="scan-row" @submit.prevent="submit">
-      <ScanLine class="scan-icon" :size="22" :stroke-width="1.5" aria-hidden="true" />
-      <input :id="id" ref="input" v-model="value" class="input mono" maxlength="40" autocomplete="off" spellcheck="false" :placeholder="placeholder" />
+      <ScanLine class="scan-icon" :size="22" :stroke-width="1.75" aria-hidden="true" />
+      <input :id="id" ref="input" v-model="value" class="input" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" :placeholder="placeholder" />
       <button type="submit" class="btn">Nhập mã</button>
-      <button type="button" class="btn" :aria-pressed="camera" @click="camera ? stop() : start()"><component :is="camera ? CameraOff : Camera" :size="16" :stroke-width="1.5" aria-hidden="true" />{{ camera ? 'Tắt camera' : 'Camera' }}</button>
+      <button type="button" class="btn" :aria-pressed="camera" @click="camera ? stop() : start()"><component :is="camera ? CameraOff : Camera" :size="16" :stroke-width="1.75" aria-hidden="true" />{{ camera ? 'Tắt camera' : 'Camera' }}</button>
     </form>
     <p v-if="pending" class="hint" role="status">Đang đọc mã…</p>
     <p v-if="cameraMessage" class="field-error" role="alert">{{ cameraMessage }}</p>
     <div v-if="camera" class="viewfinder">
       <video ref="video" class="scan-video" muted playsinline></video>
       <p class="viewfinder-status" role="status">
-        <template v-if="lastRead">Đã đọc <span class="mono">{{ lastRead }}</span>. Đưa mã tiếp theo vào khung.</template>
+        <template v-if="lastRead">Đã đọc <span class="code">{{ lastRead }}</span>. Đưa mã tiếp theo vào khung.</template>
         <template v-else-if="reading">Đưa mã vạch vào giữa khung hình.</template>
         <template v-else>Đang mở bộ đọc mã…</template>
       </p>

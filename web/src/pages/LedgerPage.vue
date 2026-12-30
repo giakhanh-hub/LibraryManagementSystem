@@ -2,21 +2,21 @@
 import { ref } from 'vue'
 import BookCover from '../components/BookCover.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
+import FilterForm from '../components/FilterForm.vue'
 import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
 import { formatDate, loanStatus, readerName } from '../lib/format'
 import { useList } from '../lib/useList'
+import { toast } from '../lib/toast'
 import { request } from '../services/api'
 
-const { filters, data, loading, error, errors, reload, search, setPage, setLimit } = useList('/api/loans', {
+const { filters, data, loading, error, errors, reload, search, setPage, setLimit, refreshing, filtered, clear } = useList('/api/loans', {
   book: '', reader: '', status: ['borrowing', 'overdue'], overdue_group: '', from: '', to: '',
 })
 const pending = ref(null)
 const busy = ref(false)
-const feedback = ref(null)
 
 function ask(action, loan) {
-  feedback.value = null
   pending.value = { action, loan }
 }
 
@@ -25,11 +25,11 @@ async function run() {
   busy.value = true
   try {
     await request(`/api/loans/${loan.id}/${action}`, { method: 'POST' })
-    feedback.value = { tone: 'success', text: action === 'return'
+    toast(action === 'return'
       ? `Đã nhận trả sách “${loan.book_name}” của ${loan.reader_name}.`
-      : `Đã gia hạn “${loan.book_name}” đến ${formatDate(loan.renew_to)}.` }
+      : `Đã gia hạn “${loan.book_name}” đến ${formatDate(loan.renew_to)}.`)
   } catch (failure) {
-    feedback.value = { tone: 'error', text: failure.message }
+    toast(failure.message, 'error')
   } finally {
     busy.value = false
     pending.value = null
@@ -41,11 +41,11 @@ async function run() {
 <template>
   <section>
     <div class="page-head"><h1>Sổ mượn – trả</h1><RouterLink class="btn btn-primary" to="/muon-sach">Mượn sách</RouterLink></div>
-    <form class="filters" @submit.prevent="search">
+    <FilterForm :filtered="filtered" @submit="search">
       <label>Sách<input v-model="filters.book" name="book" class="input" maxlength="100" placeholder="Tên, ISBN, mã" /></label>
       <label>Bạn đọc<input v-model="filters.reader" name="reader" class="input" maxlength="100" placeholder="Mã, tên, email" /></label>
       <label>Số ngày quá hạn
-        <select v-model="filters.overdue_group" name="overdue_group" class="input">
+        <select v-model="filters.overdue_group" name="overdue_group" class="input" @change="search">
           <option value="">Tất cả</option>
           <option value="1-3">1–3 ngày</option>
           <option value="4-7">4–7 ngày</option>
@@ -53,28 +53,28 @@ async function run() {
           <option value="15+">Trên 14 ngày</option>
         </select>
       </label>
-      <label>Ngày mượn từ<input v-model="filters.from" name="from" type="date" class="input" :aria-invalid="!!errors.from" /></label>
-      <label>Đến<input v-model="filters.to" name="to" type="date" class="input" :aria-invalid="!!errors.to" /></label>
+      <label class="half">Ngày mượn từ<input v-model="filters.from" name="from" type="date" class="input" :aria-invalid="!!errors.from" /></label>
+      <label class="half">Đến<input v-model="filters.to" name="to" type="date" class="input" :aria-invalid="!!errors.to" /></label>
       <fieldset class="choices"><legend>Tình trạng</legend>
-        <label><input v-model="filters.status" type="checkbox" value="borrowing" /> Đang mượn</label>
-        <label><input v-model="filters.status" type="checkbox" value="overdue" /> Quá hạn</label>
-        <label><input v-model="filters.status" type="checkbox" value="returned" /> Đã trả</label>
+        <label><input v-model="filters.status" type="checkbox" value="borrowing" @change="search" /> Đang mượn</label>
+        <label><input v-model="filters.status" type="checkbox" value="overdue" @change="search" /> Quá hạn</label>
+        <label><input v-model="filters.status" type="checkbox" value="returned" @change="search" /> Đã trả</label>
       </fieldset>
       <button type="submit" class="btn">Tìm kiếm</button>
-    </form>
-    <p v-if="feedback" class="alert" :class="`alert-${feedback.tone}`" role="status">{{ feedback.text }}</p>
-    <StateBlock :loading="loading" :error="error" :empty="data?.total === 0" @retry="reload">
+      <button v-if="filtered" type="button" class="link" @click="clear">Bỏ lọc</button>
+    </FilterForm>
+    <StateBlock :loading="loading" :refreshing="refreshing" :error="error" :empty="data?.total === 0" @retry="reload">
       <template v-if="data">
         <p class="count">Số phiếu tìm thấy: <strong>{{ data.total }}</strong></p>
-        <table class="table">
-          <thead><tr><th>Sách</th><th>Bạn đọc</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả</th><th class="num">Gia hạn</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Sách</th><th>Bạn đọc</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả</th><th class="num">Gia hạn</th><th>Tình trạng</th><th class="row-actions"><span class="sr-only">Thao tác</span></th></tr></thead>
           <tbody>
             <tr v-for="loan in data.items" :key="loan.id">
-              <td data-label="Sách"><div class="with-cover"><BookCover class="small" :book-id="loan.book_id" /><div>{{ loan.book_name }}<small v-if="loan.copy_code" class="sub mono">{{ loan.copy_code }}</small></div></div></td>
+              <td data-label="Sách" data-lead><div class="with-cover"><BookCover class="small" :book-id="loan.book_id" /><div>{{ loan.book_name }}<small v-if="loan.copy_code" class="sub">{{ loan.copy_code }}</small></div></div></td>
               <td data-label="Bạn đọc">{{ readerName(loan) }}</td>
               <td data-label="Ngày mượn" class="nowrap">{{ formatDate(loan.lent_on) }}</td>
               <td data-label="Hạn trả" class="nowrap">{{ formatDate(loan.due_on) }}</td>
-              <td data-label="Ngày trả" class="nowrap">{{ formatDate(loan.returned_on) }}</td>
+              <td data-label="Ngày trả" class="nowrap" :data-empty="!loan.returned_on">{{ formatDate(loan.returned_on) }}</td>
               <td data-label="Gia hạn" class="num">{{ loan.renewals }}</td>
               <td data-label="Tình trạng"><span class="tag" :class="`tag-${loanStatus(loan).tone}`">{{ loanStatus(loan).text }}</span></td>
               <td class="row-actions">
@@ -83,7 +83,7 @@ async function run() {
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
         <Pager :data="data" @page="setPage" @limit="setLimit" />
       </template>
     </StateBlock>

@@ -15,9 +15,13 @@ import { request } from '../services/api'
 
 const route = useRoute()
 const router = useRouter()
-const { filters, data, loading, error, reload, search, setPage, setLimit } = useList('/api/catalogue', { category_id: '', q: '', available: false, sort: 'newest' })
+const { filters, data, loading, error, reload, search, setPage, setLimit, refreshing, filtered, clear } = useList('/api/catalogue', { category_id: '', q: '', available: false, sort: 'newest' })
 const categories = ref([])
 watch(data, value => { if (value) categories.value = value.categories })
+function pickTopic(id) {
+  filters.category_id = id
+  search()
+}
 const asList = ref(false)
 const detail = ref(null)
 const similar = ref([])
@@ -68,56 +72,64 @@ const availability = book => book.available
 <template>
   <section>
     <div class="page-head"><h1>Tra cứu sách</h1></div>
-    <form class="filters" @submit.prevent="search">
-      <label>Từ khóa<input v-model="filters.q" name="q" class="input" maxlength="100" placeholder="Tên, tác giả, ISBN…" /></label>
-      <label>Thể loại
-        <select v-model="filters.category_id" name="category_id" class="input" @change="search">
-          <option value="">Tất cả</option>
-          <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
-        </select>
-      </label>
-      <label>Sắp xếp
-        <select v-model="filters.sort" name="sort" class="input" @change="search">
-          <option value="newest">Mới nhập</option>
-          <option value="title">Tên sách</option>
-          <option value="author">Tác giả</option>
-          <option value="popular">Được mượn nhiều</option>
-        </select>
-      </label>
-      <label class="check"><input v-model="filters.available" type="checkbox" @change="search" /> Chỉ sách còn trên kệ</label>
-      <button type="submit" class="btn">Tìm kiếm</button>
+    <form class="catalog-search" role="search" @submit.prevent="search">
+      <input v-model="filters.q" name="q" class="input grow" maxlength="100" aria-label="Từ khóa" placeholder="Tên sách, tác giả hoặc ISBN" enterkeyhint="search" />
+      <select v-model="filters.category_id" name="category_id" class="input narrow" aria-label="Thể loại" @change="search">
+        <option value="">Mọi thể loại</option>
+        <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
+      </select>
+      <button type="submit" class="btn btn-primary">Tìm kiếm</button>
     </form>
     <p v-if="detailError && !detail" class="alert alert-error" role="alert">{{ detailError }}</p>
-    <StateBlock :loading="loading" :error="error" :empty="data?.total === 0" empty-text="Không tìm thấy sách phù hợp. Hãy thử từ khóa ngắn hơn hoặc bỏ bớt bộ lọc." @retry="reload">
-      <template v-if="data">
-        <div class="toolbar">
-          <p class="count">Số sách tìm thấy: <strong>{{ data.total }}</strong></p>
-          <div class="switch" role="group" aria-label="Cách hiển thị">
-            <button type="button" class="btn-icon" :aria-pressed="!asList" aria-label="Xem bìa" title="Xem bìa" @click="asList = false"><LayoutGrid :size="16" :stroke-width="1.5" aria-hidden="true" /></button>
-            <button type="button" class="btn-icon" :aria-pressed="asList" aria-label="Xem danh sách" title="Xem danh sách" @click="asList = true"><Rows3 :size="16" :stroke-width="1.5" aria-hidden="true" /></button>
-          </div>
-        </div>
-        <ul v-if="!asList" class="cards catalog-cards">
-          <li v-for="book in data.items" :key="book.id" :class="{ gone: !book.available }">
-            <button type="button" class="open" @click="open(book.id)"><BookCover :cover="book.cover ?? ''" :name="book.name" /><span class="card-title">{{ book.name }}</span></button>
-            <small>{{ book.author }}</small>
-            <p class="card-foot"><span :class="book.available ? 'in-stock' : 'no-stock'">{{ availability(book) }}</span><span v-if="book.shelves" class="spine" :aria-label="`Kệ ${book.shelves}`">{{ book.shelves }}</span></p>
-          </li>
-        </ul>
-        <table v-else class="table">
-          <thead><tr><th>Sách</th><th>Thể loại</th><th>Kệ</th><th>Số bản</th></tr></thead>
-          <tbody>
-            <tr v-for="book in data.items" :key="book.id">
-              <td data-label="Sách"><div class="with-cover"><BookCover class="small" :cover="book.cover ?? ''" /><div><button type="button" class="row-title" @click="open(book.id)">{{ book.name }}</button><small class="sub">{{ book.author }}</small></div></div></td>
-              <td data-label="Thể loại">{{ book.category_name }}</td>
-              <td data-label="Kệ"><span class="spine">{{ book.shelves || '—' }}</span></td>
-              <td data-label="Số bản"><span class="tag" :class="book.available ? 'tag-ok' : 'tag-muted'">{{ availability(book) }}</span></td>
-            </tr>
-          </tbody>
-        </table>
-        <Pager :data="data" @page="setPage" @limit="setLimit" />
-      </template>
-    </StateBlock>
+    <div class="catalog">
+      <nav class="topic-list" aria-label="Lọc theo thể loại">
+        <h2>Thể loại</h2>
+        <button type="button" :aria-pressed="!filters.category_id" @click="pickTopic('')">Tất cả</button>
+        <button v-for="c in categories" :key="c.id" type="button" :aria-pressed="filters.category_id === String(c.id)" @click="pickTopic(String(c.id))">{{ c.name }}</button>
+      </nav>
+      <div>
+        <StateBlock :loading="loading" :refreshing="refreshing" :error="error" :empty="data?.total === 0" empty-text="Không tìm thấy sách phù hợp. Hãy thử từ khóa ngắn hơn hoặc" @retry="reload">
+          <template #empty><button type="button" class="link" @click="clear">bỏ hết bộ lọc</button></template>
+          <template v-if="data">
+            <div class="toolbar">
+              <p class="count">Số sách tìm thấy: <strong>{{ data.total }}</strong></p>
+              <div class="toolbar-end">
+                <label><input v-model="filters.available" type="checkbox" @change="search" /> Chỉ sách còn trên kệ</label>
+                <select v-model="filters.sort" name="sort" class="input" aria-label="Sắp xếp" @change="search">
+                  <option value="newest">Mới nhập trước</option>
+                  <option value="title">Theo tên sách</option>
+                  <option value="author">Theo tác giả</option>
+                  <option value="popular">Mượn nhiều trước</option>
+                </select>
+                <div class="switch" role="group" aria-label="Cách hiển thị">
+                  <button type="button" class="btn-icon" :aria-pressed="!asList" aria-label="Xem bìa" v-tip="'Xem bìa'" @click="asList = false"><LayoutGrid :size="16" :stroke-width="1.75" aria-hidden="true" /></button>
+                  <button type="button" class="btn-icon" :aria-pressed="asList" aria-label="Xem danh sách" v-tip="'Xem danh sách'" @click="asList = true"><Rows3 :size="16" :stroke-width="1.75" aria-hidden="true" /></button>
+                </div>
+              </div>
+            </div>
+            <ul v-if="!asList" class="cards catalog-cards">
+              <li v-for="book in data.items" :key="book.id" :class="{ gone: !book.available }">
+                <button type="button" class="open" @click="open(book.id)"><BookCover :cover="book.cover ?? ''" :name="book.name" /><span class="card-title" :title="book.name">{{ book.name }}</span></button>
+                <small>{{ book.author }}</small>
+                <p class="card-foot"><span :class="book.available ? 'in-stock' : 'no-stock'">{{ availability(book) }}</span><span v-if="book.shelves" class="shelf" :aria-label="`Kệ ${book.shelves}`">{{ book.shelves }}</span></p>
+              </li>
+            </ul>
+            <div v-else class="table-wrap"><table class="table">
+              <thead><tr><th>Sách</th><th>Thể loại</th><th>Kệ</th><th>Số bản</th></tr></thead>
+              <tbody>
+                <tr v-for="book in data.items" :key="book.id">
+                  <td data-label="Sách" data-lead><div class="with-cover"><BookCover class="small" :cover="book.cover ?? ''" /><div><button type="button" class="row-title" @click="open(book.id)">{{ book.name }}</button><small class="sub">{{ book.author }}</small></div></div></td>
+                  <td data-label="Thể loại">{{ book.category_name }}</td>
+                  <td data-label="Kệ"><span v-if="book.shelves" class="shelf">{{ book.shelves }}</span><template v-else>—</template></td>
+                  <td data-label="Số bản"><span class="tag" :class="{ 'tag-ok': book.available }">{{ availability(book) }}</span></td>
+                </tr>
+              </tbody>
+            </table></div>
+            <Pager :data="data" @page="setPage" @limit="setLimit" />
+          </template>
+        </StateBlock>
+      </div>
+    </div>
 
     <AppModal v-if="detail" :key="detail.id" title="Chi tiết sách" sheet @close="close">
       <BookRecord :book="detail">

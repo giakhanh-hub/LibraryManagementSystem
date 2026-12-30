@@ -9,18 +9,24 @@ const emit = defineEmits(['close'])
 // <dialog> gives focus trap and Esc for free
 const dialog = ref(null)
 onMounted(() => dialog.value.showModal())
+// closing first frees the page and returns the focus; the element stays a moment to fade out
 onBeforeUnmount(() => dialog.value?.close())
+function leave(element, done) {
+  element.setAttribute('aria-hidden', 'true')
+  setTimeout(done, 240)
+}
 </script>
 
 <template>
-  <dialog ref="dialog" class="dialog" :class="{ wide, sheet }" @cancel.prevent="emit('close')" @click.self="emit('close')">
-    <div class="dialog-body">
-      <div class="dialog-head">
-        <h2>{{ title }}</h2>
-        <button type="button" class="btn-icon" aria-label="Đóng cửa sổ" @click="emit('close')"><X :size="18" :stroke-width="1.5" aria-hidden="true" /></button>
+  <Transition :css="false" @leave="leave">
+    <dialog ref="dialog" class="dialog" :class="{ wide, sheet }" :aria-label="title" @cancel.prevent="emit('close')" @click.self="emit('close')">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2>{{ title }}</h2>
+          <button type="button" class="btn-icon" aria-label="Đóng" @click="emit('close')"><X :size="18" :stroke-width="1.75" aria-hidden="true" /></button>
+        </div>
+        <slot />
       </div>
-      <slot />
-      <div class="actions"><button type="button" class="btn" @click="emit('close')">Đóng</button></div>
-    </div>
-  </dialog>
+    </dialog>
+  </Transition>
 </template>

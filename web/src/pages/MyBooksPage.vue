@@ -7,13 +7,13 @@ import HeldLoans from '../components/HeldLoans.vue'
 import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
 import { RESERVATION_STATES, formatDate, formatDateTime } from '../lib/format'
+import { toast } from '../lib/toast'
 import { request } from '../services/api'
 
 const data = ref(null)
 const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
-const feedback = ref(null)
 let page = 1
 const holds = ref([])
 const cancelling = ref(null)
@@ -37,18 +37,14 @@ function go(next) {
   load()
 }
 
-function renewed(result) {
-  feedback.value = result
-  load()
-}
 async function cancel() {
   const item = cancelling.value
   busy.value = true
   try {
     await request(`/api/my-reservations/${item.id}`, { method: 'DELETE' })
-    feedback.value = { tone: 'success', text: `Đã hủy đặt “${item.book_name}”.` }
+    toast(`Đã hủy đặt “${item.book_name}”.`)
   } catch (failure) {
-    feedback.value = { tone: 'error', text: failure.message }
+    toast(failure.message, 'error')
   } finally {
     busy.value = false
     cancelling.value = null
@@ -61,18 +57,17 @@ const active = item => item.state === 'waiting' || item.state === 'ready'
 <template>
   <section>
     <div class="page-head"><h1>Sách của tôi</h1></div>
-    <p v-if="feedback" class="alert" :class="`alert-${feedback.tone}`" role="status">{{ feedback.text }}</p>
     <StateBlock :loading="loading" :error="error" :empty="false" @retry="load">
       <template v-if="data">
         <dl class="figures figures-strip">
-          <div><dt>Đang mượn</dt><dd>{{ data.summary.open_count }} / {{ data.summary.max_books ?? '—' }}</dd><dd class="sub">{{ data.summary.type_label }}</dd></div>
+          <div><dt>Đang mượn</dt><dd>{{ data.summary.open_count }}/{{ data.summary.max_books ?? '—' }}</dd><dd class="sub">{{ data.summary.type_label }}</dd></div>
           <div><dt>Quá hạn</dt><dd :class="{ 'text-danger': data.summary.overdue_count }">{{ data.summary.overdue_count }}</dd>
-            <dd class="sub">{{ data.summary.overdue_count ? 'Hãy trả sách quá hạn để được mượn tiếp.' : 'Không có' }}</dd></div>
+            <dd v-if="data.summary.overdue_count" class="sub">Hãy trả sách quá hạn để được mượn tiếp.</dd></div>
           <div><dt>Hạn trả gần nhất</dt><dd>{{ formatDate(data.summary.nearest_due) }}</dd></div>
         </dl>
         <h2>Đang mượn</h2>
         <p v-if="!data.open.length" class="state">Bạn không giữ cuốn sách nào.</p>
-        <HeldLoans v-else :loans="data.open" @start="feedback = null" @done="renewed" />
+        <HeldLoans v-else :loans="data.open" @done="load" />
         <h2>Đặt trước</h2>
         <p v-if="!holds.length" class="state">Bạn chưa đặt trước cuốn nào.</p>
         <ul v-else class="plain hold-list">
@@ -80,29 +75,29 @@ const active = item => item.state === 'waiting' || item.state === 'ready'
             <BookCover class="small" :book-id="item.book_id" />
             <div>{{ item.book_name }}<small v-if="item.state === 'ready'" class="sub">Đến quầy nhận trước {{ formatDateTime(item.expires_at) }}</small></div>
             <span class="tag" :class="`tag-${RESERVATION_STATES[item.state][1]}`">{{ RESERVATION_STATES[item.state][0] }}<template v-if="item.position">, thứ {{ item.position }}</template></span>
-            <button v-if="active(item)" type="button" class="link" @click="cancelling = item; feedback = null">Hủy đặt</button>
+            <button v-if="active(item)" type="button" class="link" @click="cancelling = item">Hủy đặt</button>
           </li>
         </ul>
         <h2>Lịch sử đã trả</h2>
         <p v-if="!data.history.total" class="state">Chưa có sách đã trả.</p>
         <template v-else>
-          <table class="table">
+          <div class="table-wrap"><table class="table">
             <thead><tr><th>Sách</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả</th><th>Kết quả</th></tr></thead>
             <tbody>
               <tr v-for="loan in data.history.items" :key="loan.id">
-                <td data-label="Sách"><div class="with-cover"><BookCover class="small" :book-id="loan.book_id" /><div>{{ loan.book_name }}</div></div></td>
+                <td data-label="Sách" data-lead><div class="with-cover"><BookCover class="small" :book-id="loan.book_id" /><div>{{ loan.book_name }}</div></div></td>
                 <td data-label="Ngày mượn">{{ formatDate(loan.lent_on) }}</td>
                 <td data-label="Hạn trả">{{ formatDate(loan.due_on) }}</td>
                 <td data-label="Ngày trả">{{ formatDate(loan.returned_on) }}</td>
-                <td data-label="Kết quả"><span class="tag" :class="loan.late_days ? 'tag-warn' : 'tag-muted'">{{ loan.late_days ? `Trả muộn ${loan.late_days} ngày` : 'Đúng hạn' }}</span></td>
+                <td data-label="Kết quả"><span class="tag" :class="loan.late_days ? 'tag-warn' : ''">{{ loan.late_days ? `Trả muộn ${loan.late_days} ngày` : 'Đúng hạn' }}</span></td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
           <Pager :data="data.history" :sizes="false" @page="go" />
         </template>
       </template>
     </StateBlock>
-    <div v-if="data" class="panel card-panel">
+    <div v-if="data" class="card-panel">
       <h2>Thẻ bạn đọc</h2>
       <p class="muted">Đưa mã này cho thủ thư khi mượn sách.</p>
       <Barcode :value="data.summary.card" />

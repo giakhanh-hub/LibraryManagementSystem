@@ -4,6 +4,7 @@ import BookCards from '../components/BookCards.vue'
 import BookCover from '../components/BookCover.vue'
 import Dashboard from '../components/Dashboard.vue'
 import HeldLoans from '../components/HeldLoans.vue'
+import StateBlock from '../components/StateBlock.vue'
 import { RESERVATION_STATES, formatDateTime } from '../lib/format'
 import { session } from '../lib/session'
 import { request } from '../services/api'
@@ -14,8 +15,8 @@ const mine = ref(null)
 const holds = ref([])
 const suggestions = ref(null)
 const newest = ref([])
+const topics = ref([])
 const error = ref('')
-const feedback = ref(null)
 
 async function load() {
   error.value = ''
@@ -28,42 +29,42 @@ async function load() {
     error.value = failure.message
   }
 }
-function renewed(result) {
-  feedback.value = result
-  load()
-}
 onMounted(() => {
   if (admin) return
   load()
   // an extra row, so a failure just leaves it out
-  request('/api/catalogue').then(data => { newest.value = data.items.slice(0, 8) }).catch(() => {})
+  request('/api/catalogue').then(data => {
+    newest.value = data.items.slice(0, 8)
+    topics.value = data.categories
+  }).catch(() => {})
 })
 </script>
 
 <template>
-  <section v-if="admin">
-    <Dashboard>
-      <div class="page-head">
-        <h1>Tổng quan</h1><span class="muted">{{ day }}</span>
-        <div class="links"><RouterLink class="btn" to="/tra-sach">Trả sách</RouterLink><RouterLink class="btn btn-primary" to="/muon-sach">Mượn sách</RouterLink></div>
-      </div>
-    </Dashboard>
-  </section>
+  <Dashboard v-if="admin">
+    <div class="page-head">
+      <h1>Tổng quan</h1><span class="muted">{{ day }}</span>
+      <div class="links"><RouterLink class="btn" to="/tra-sach">Trả sách</RouterLink><RouterLink class="btn btn-primary" to="/muon-sach">Mượn sách</RouterLink></div>
+    </div>
+  </Dashboard>
   <section v-else>
-    <div class="page-head"><h1>Trang chủ</h1><span class="muted">{{ day }}</span></div>
+    <div class="page-head"><h1>Trang chủ</h1></div>
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
     <form class="scan-row home-search" role="search" @submit.prevent="$router.push({ name: 'catalog', query: { q: $event.target.q.value } })">
-      <input name="q" class="input" maxlength="100" aria-label="Tìm sách" placeholder="Tên sách, tác giả, chủ đề" />
+      <input name="q" class="input" maxlength="100" aria-label="Tìm sách" placeholder="Tên sách, tác giả hoặc chủ đề" enterkeyhint="search" />
       <button type="submit" class="btn btn-primary">Tìm sách</button>
     </form>
-    <template v-if="mine">
+    <ul class="topics" aria-label="Thể loại">
+      <li v-for="topic in topics.slice(0, 8)" :key="topic.id"><RouterLink :to="{ name: 'catalog', query: { category_id: topic.id } }">{{ topic.name }}</RouterLink></li>
+    </ul>
+
+    <StateBlock v-if="!error" :loading="!mine" :rows="4">
       <h2>Đang mượn</h2>
-      <p v-if="feedback" class="alert" :class="`alert-${feedback.tone}`" role="status">{{ feedback.text }}</p>
       <p v-if="!mine.open.length" class="state">Bạn không giữ cuốn sách nào.</p>
-      <HeldLoans v-else :loans="mine.open" @start="feedback = null" @done="renewed" />
+      <HeldLoans v-else :loans="mine.open" @done="load" />
       <template v-if="holds.length">
         <h2>Đặt trước</h2>
-        <ul class="hold-list">
+        <ul class="plain hold-list">
           <li v-for="item in holds" :key="item.id">
             <BookCover class="small" :book-id="item.book_id" />
             <div>{{ item.book_name }}<small class="sub">{{ item.state === 'ready' ? `Đến quầy nhận trước ${formatDateTime(item.expires_at)}` : `Bạn đứng thứ ${item.position} trong hàng chờ` }}</small></div>
@@ -71,11 +72,9 @@ onMounted(() => {
           </li>
         </ul>
       </template>
-      <p class="links">
-        <RouterLink to="/sach-cua-toi">Thẻ bạn đọc và lịch sử mượn</RouterLink>
-        <RouterLink to="/thong-bao">{{ session.unread }} thông báo chưa đọc</RouterLink>
-      </p>
-    </template>
+      <p class="links"><RouterLink to="/sach-cua-toi">Thẻ bạn đọc và lịch sử mượn</RouterLink></p>
+    </StateBlock>
+
     <template v-if="suggestions?.items.length">
       <h2>{{ suggestions.personal ? 'Gợi ý theo sách bạn đã đọc' : 'Đang được mượn nhiều' }}</h2>
       <BookCards class="six" :books="suggestions.items" />

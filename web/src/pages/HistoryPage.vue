@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppModal from '../components/AppModal.vue'
+import FilterForm from '../components/FilterForm.vue'
 import Pager from '../components/Pager.vue'
 import StateBlock from '../components/StateBlock.vue'
 import { formatDate, loanStatus, READER_TYPES, readerName } from '../lib/format'
@@ -16,6 +17,7 @@ const error = ref('')
 const errors = ref({})
 const mode = ref(route.query.mode === 'reader' ? 'reader' : 'book')
 const detail = ref(null)
+const filtered = computed(() => Boolean(filters.book || filters.reader))
 const byBook = computed(() => mode.value === 'book')
 
 // default range: last 12 months, same as the API
@@ -79,13 +81,13 @@ async function openDetail(item) {
 <template>
   <section>
     <div class="page-head"><h1>Lịch sử mượn</h1></div>
-    <form class="filters" novalidate @submit.prevent="search">
+    <FilterForm novalidate :filtered="filtered" @submit="search">
       <label>Sách<input v-model="filters.book" name="book" class="input" maxlength="100" placeholder="Tên sách hoặc ISBN" /></label>
       <label>Bạn đọc<input v-model="filters.reader" name="reader" class="input" maxlength="100" placeholder="Mã hoặc tên" /></label>
-      <label>Ngày mượn từ<input v-model="filters.from" name="from" type="date" class="input" :aria-invalid="!!errors.from" /></label>
-      <label>Đến<input v-model="filters.to" name="to" type="date" class="input" :aria-invalid="!!errors.to" /></label>
+      <label class="half">Ngày mượn từ<input v-model="filters.from" name="from" type="date" class="input" :aria-invalid="!!errors.from" /></label>
+      <label class="half">Đến<input v-model="filters.to" name="to" type="date" class="input" :aria-invalid="!!errors.to" /></label>
       <button type="submit" class="btn">Tìm kiếm</button>
-    </form>
+    </FilterForm>
     <p v-for="(text, field) in errors" :key="field" class="field-error">{{ text }}</p>
     <div class="toolbar">
       <p class="count">{{ byBook ? 'Số đầu sách có lượt mượn' : 'Số bạn đọc có lượt mượn' }}: <strong>{{ loading || !data ? '—' : data.total }}</strong></p>
@@ -98,14 +100,14 @@ async function openDetail(item) {
     </div>
     <StateBlock :loading="loading" :error="Object.keys(errors).length ? '' : error" :empty="data?.total === 0 || Object.keys(errors).length > 0"
       :empty-text="Object.keys(errors).length ? 'Hãy sửa điều kiện tìm kiếm.' : 'Không tìm thấy lịch sử mượn phù hợp.'" @retry="load">
-      <table v-if="data && data.mode === mode" class="table">
+      <div v-if="data && data.mode === mode" class="table-wrap"><table class="table">
         <thead><tr>
           <th>{{ byBook ? 'Tên sách' : 'Bạn đọc' }}</th><th>{{ byBook ? 'Thể loại' : 'Loại' }}</th>
-          <th class="num">Số lượt mượn</th><th class="num">Đang mượn</th><th class="num">Trả muộn</th><th>Mượn gần nhất</th><th>Thao tác</th>
+          <th class="num">Số lượt mượn</th><th class="num">Đang mượn</th><th class="num">Trả muộn</th><th>Mượn gần nhất</th><th class="row-actions"><span class="sr-only">Thao tác</span></th>
         </tr></thead>
         <tbody>
           <tr v-for="item in data.items" :key="byBook ? item.book_id : item.member_id">
-            <td :data-label="byBook ? 'Sách' : 'Bạn đọc'">{{ byBook ? item.book_name : readerName(item) }}</td>
+            <td :data-label="byBook ? 'Sách' : 'Bạn đọc'" data-lead>{{ byBook ? item.book_name : readerName(item) }}</td>
             <td :data-label="byBook ? 'Thể loại' : 'Loại'">{{ byBook ? item.category_name : READER_TYPES[item.reader_type] }}</td>
             <td data-label="Số lượt mượn" class="num">{{ item.loan_count }}</td>
             <td data-label="Đang mượn" class="num">{{ item.borrowing_count }}</td>
@@ -114,18 +116,18 @@ async function openDetail(item) {
             <td class="row-actions"><button type="button" class="btn btn-sm" @click="openDetail(item)">Chi tiết</button></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <Pager v-if="data && data.mode === mode" :data="data" :sizes="false" @page="setPage" />
     </StateBlock>
     <AppModal v-if="detail" title="Chi tiết lịch sử mượn" wide @close="detail = null">
-      <p><strong>{{ detail.title }}</strong><span v-if="detail.items"> · {{ detail.items.length }} lượt mượn</span></p>
+      <p><strong>{{ detail.title }}</strong><small v-if="detail.items" class="sub">{{ detail.items.length }} lượt mượn</small></p>
       <p v-if="detail.error" class="alert alert-error" role="alert">{{ detail.error }}</p>
       <p v-else-if="!detail.items" class="state" role="status">Đang tải…</p>
-      <table v-else class="table">
+      <div v-else class="table-wrap"><table class="table">
         <thead><tr><th>{{ detail.byBook ? 'Bạn đọc' : 'Sách' }}</th><th>Ngày mượn</th><th>Hạn trả</th><th>Ngày trả</th><th class="num">Gia hạn</th><th>Tình trạng</th></tr></thead>
         <tbody>
           <tr v-for="loan in detail.items" :key="loan.id">
-            <td :data-label="detail.byBook ? 'Bạn đọc' : 'Sách'">{{ detail.byBook ? readerName(loan) : loan.book_name }}</td>
+            <td :data-label="detail.byBook ? 'Bạn đọc' : 'Sách'" data-lead>{{ detail.byBook ? readerName(loan) : loan.book_name }}</td>
             <td data-label="Ngày mượn">{{ formatDate(loan.lent_on) }}</td>
             <td data-label="Hạn trả">{{ formatDate(loan.due_on) }}</td>
             <td data-label="Ngày trả">{{ formatDate(loan.returned_on) }}</td>
@@ -133,7 +135,7 @@ async function openDetail(item) {
             <td data-label="Tình trạng"><span class="tag" :class="`tag-${loanStatus(loan).tone}`">{{ loanStatus(loan).text }}</span></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </AppModal>
   </section>
 </template>

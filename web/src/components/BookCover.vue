@@ -34,6 +34,6 @@ function missing() {
 <template>
   <span class="cover" :class="{ blank: !src }">
     <img v-if="src" :src="src" :alt="alt" loading="lazy" @error="missing" />
-    <span v-else aria-hidden="true">{{ name }}</span>
+    <span v-else aria-hidden="true"><b>{{ name }}</b></span>
   </span>
 </template>

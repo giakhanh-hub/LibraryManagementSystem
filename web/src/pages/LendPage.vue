@@ -1,9 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { X } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../components/Avatar.vue'
 import BookCover from '../components/BookCover.vue'
-import BookSpine from '../components/BookSpine.vue'
 import ScanInput from '../components/ScanInput.vue'
 import { COPY_STATES, addDays, formatDate, formatDateTime, readerName, today } from '../lib/format'
 import { query, request } from '../services/api'
@@ -24,6 +24,7 @@ const errors = ref({})
 const busy = ref(false)
 const search = ref('')
 const matches = ref([])
+const searched = ref(false)
 const scanner = ref(null)
 let sent = { content: '', id: '' }
 let serial = 0
@@ -43,6 +44,7 @@ const warning = computed(() => {
 watch(search, value => {
   clearTimeout(timer)
   const mine = ++serial
+  searched.value = false
   if (!value.trim()) {
     matches.value = []
     return
@@ -50,7 +52,9 @@ watch(search, value => {
   timer = setTimeout(async () => {
     try {
       const data = await request(`/api/lending/members${query({ q: value.trim() })}`)
-      if (mine === serial) matches.value = data.items
+      if (mine !== serial) return
+      matches.value = data.items
+      searched.value = true
     } catch (failure) {
       if (mine === serial) message.value = failure.message
     }
@@ -77,6 +81,12 @@ function add(copy) {
     message.value = ''
   }
 }
+// back to the scanner, wherever the hand was
+function drop(index) {
+  basket.value.splice(index, 1)
+  scanner.value?.focus()
+}
+
 async function scan(code) {
   message.value = ''
   try {
@@ -91,8 +101,9 @@ async function scan(code) {
   }
 }
 
+const ready = computed(() => !busy.value && basket.value.length > 0 && !warning.value)
 async function save() {
-  if (busy.value) return
+  if (!ready.value || !member.value) return
   busy.value = true
   errors.value = {}
   message.value = ''
@@ -123,6 +134,21 @@ function restart() {
 const print = () => window.print()
 const weekday = date => new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', weekday: 'long' }).format(new Date(date))
 
+// the whole slip can be done from the scanner and the keyboard
+function confirmByKey(event) {
+  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || slip.value) return
+  event.preventDefault()
+  save()
+}
+onMounted(() => document.addEventListener('keydown', confirmByKey))
+onBeforeUnmount(() => document.removeEventListener('keydown', confirmByKey))
+function walk(event, by) {
+  const buttons = [...document.querySelectorAll('.finder li button')]
+  const next = buttons[buttons.indexOf(event.target) + by]
+  if (next) next.focus()
+  else if (by < 0) document.getElementById('member-search').focus()
+}
+
 // a card read in the top bar arrives as ?reader=
 watch(() => route.query.reader, code => {
   if (!code) return
@@ -134,88 +160,89 @@ watch(() => route.query.reader, code => {
 
 <template>
   <section v-if="slip" class="slip-page">
-      <div class="page-head"><h1>Mượn sách</h1></div>
-      <p class="alert alert-success no-print" role="status">Đã cho {{ slip.reader_name }} mượn {{ slip.items.length }} cuốn.</p>
-      <div class="panel slip">
-        <div class="big-date"><p>Phiếu mượn, trả trước</p><strong>{{ formatDate(slip.due_on).slice(0, 5) }}</strong><p>{{ weekday(slip.due_on) }}, {{ slip.due_on.slice(0, 4) }}</p></div>
-        <p>{{ readerName(slip) }} ({{ slip.type_label }})<br />Ngày mượn {{ formatDate(slip.lent_on) }} · Hạn trả <strong>{{ formatDate(slip.due_on) }}</strong></p>
-        <table class="table">
-          <thead><tr><th>Số phiếu</th><th>Sách</th><th>Mã bản</th></tr></thead>
-          <tbody>
-            <tr v-for="item in slip.items" :key="item.loan_id">
-              <td data-label="Số phiếu">{{ item.loan_id }}</td>
-              <td data-label="Sách">{{ item.book_name }}<small class="sub">{{ item.author }}</small></td>
-              <td data-label="Mã bản"><span class="spine">{{ item.copy_code }}</span></td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="slip.note" class="pre">Ghi chú: {{ slip.note }}</p>
-      </div>
-      <div class="actions">
-        <button type="button" class="btn" @click="print">In phiếu</button>
-        <RouterLink class="btn" to="/so-muon-tra">Sổ mượn – trả</RouterLink>
-        <button type="button" class="btn btn-primary" autofocus @click="restart">Lượt mượn mới</button>
-      </div>
+    <div class="page-head"><h1>Mượn sách</h1></div>
+    <p class="alert alert-success no-print" role="status">Đã cho {{ slip.reader_name }} mượn {{ slip.items.length }} cuốn.</p>
+    <div class="slip">
+      <h2>Phiếu mượn</h2>
+      <div class="big-date"><p>Trả trước</p><strong>{{ formatDate(slip.due_on) }}</strong><p>{{ weekday(slip.due_on) }}</p></div>
+      <p>{{ readerName(slip) }}, {{ slip.type_label.toLowerCase() }}<br />Mượn ngày {{ formatDate(slip.lent_on) }}</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Sách</th><th>Mã bản</th><th>Số phiếu</th></tr></thead>
+        <tbody>
+          <tr v-for="item in slip.items" :key="item.loan_id">
+            <td data-label="Sách" data-lead>{{ item.book_name }}<small class="sub">{{ item.author }}</small></td>
+            <td data-label="Mã bản" class="code">{{ item.copy_code }}</td>
+            <td data-label="Số phiếu" class="code">{{ item.loan_id }}</td>
+          </tr>
+        </tbody>
+      </table></div>
+      <p v-if="slip.note" class="pre">Ghi chú: {{ slip.note }}</p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" autofocus @click="restart">Lượt mượn mới</button>
+      <button type="button" class="btn" @click="print">In phiếu</button>
+      <RouterLink class="btn" to="/so-muon-tra">Sổ mượn – trả</RouterLink>
+    </div>
   </section>
-  <section v-else class="split desk">
+
+  <section v-else class="split">
     <div class="pane">
       <div class="page-head"><h1>Mượn sách</h1></div>
-      <div class="window">
+      <div class="desk-work">
         <ScanInput ref="scanner" :label="member ? 'Quét mã sách' : 'Quét thẻ bạn đọc'" :placeholder="member ? 'Mã vạch hoặc mã bản sao' : 'Mã thẻ hoặc mã bạn đọc'" :handler="scan" />
         <p v-if="message" class="alert alert-error" role="alert">{{ message }}</p>
 
-        <div v-if="!member" class="scan">
-          <label class="scan-label" for="member-search">Hoặc tìm theo tên, email</label>
-          <input id="member-search" v-model="search" class="input" maxlength="100" autocomplete="off" />
-          <ul v-if="matches.length" class="plain">
+        <div v-if="!member" class="finder">
+          <label for="member-search">Không có thẻ? Tìm theo tên hoặc email</label>
+          <input id="member-search" v-model="search" class="input" maxlength="100" autocomplete="off" @keydown.down.prevent="walk($event, 1)"
+            @keydown.enter="matches.length === 1 && choose(matches[0])" />
+          <ul v-if="matches.length">
             <li v-for="item in matches" :key="item.id">
-              <button type="button" class="link" @click="choose(item)">{{ item.member_code ?? item.card }} – {{ item.name }}</button>
-              <span class="muted"> · {{ item.type_label }}, đang giữ {{ item.open_count }}/{{ item.max_books }}</span>
+              <button type="button" @click="choose(item)" @keydown.down.prevent="walk($event, 1)" @keydown.up.prevent="walk($event, -1)">
+                {{ item.name }}<small>{{ item.member_code ?? item.card }}, {{ item.type_label.toLowerCase() }}, đang giữ {{ item.open_count }}/{{ item.max_books }}</small>
+              </button>
             </li>
           </ul>
+          <p v-else-if="searched && search.trim()" class="hint" role="status">Không có bạn đọc nào khớp. Hãy thử tên ngắn hơn.</p>
         </div>
-
         <p v-if="member && !basket.length" class="state">Chưa có sách trong phiếu. Quét mã dán trên từng cuốn.</p>
         <template v-if="basket.length">
           <h2>Sách đang chọn ({{ basket.length }})</h2>
-          <table class="table">
-            <thead><tr><th>Sách</th><th>Mã bản</th><th>Kệ</th><th>Thao tác</th></tr></thead>
+          <div class="table-wrap"><table class="table">
+            <thead><tr><th>Sách</th><th>Mã bản</th><th>Kệ</th><th class="row-actions"><span class="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               <tr v-for="(copy, index) in basket" :key="copy.id">
-                <td data-label="Sách"><div class="with-cover"><BookCover class="small" :book-id="copy.book_id" /><div><strong>{{ copy.book_name }}</strong><small class="sub">{{ copy.author }}</small></div></div></td>
-                <td data-label="Mã bản"><span class="spine">{{ copy.copy_code }}</span></td>
-                <td data-label="Kệ"><span class="spine">{{ copy.shelf || '—' }}</span></td>
-                <td class="row-actions"><button type="button" class="btn btn-sm" :aria-label="`Bỏ ${copy.copy_code}`" @click="basket.splice(index, 1)">Bỏ</button></td>
+                <td data-label="Sách" data-lead><div class="with-cover"><BookCover class="small" :book-id="copy.book_id" /><div>{{ copy.book_name }}<small class="sub">{{ copy.author }}</small></div></div></td>
+                <td data-label="Mã bản" class="code">{{ copy.copy_code }}</td>
+                <td data-label="Kệ"><span v-if="copy.shelf" class="shelf">{{ copy.shelf }}</span><template v-else>—</template></td>
+                <td class="row-actions"><button type="button" class="btn-icon" :aria-label="`Bỏ ${copy.copy_code}`" v-tip="'Bỏ khỏi phiếu'" @click="drop(index)"><X :size="16" :stroke-width="1.75" aria-hidden="true" /></button></td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </template>
         <p v-if="errors.copy_ids" class="field-error" role="alert">{{ errors.copy_ids }}</p>
       </div>
     </div>
 
-    <aside class="side-panel">
-      <div v-if="member && dueOn" class="big-date">
-        <p>Trả trước</p><strong>{{ formatDate(dueOn).slice(0, 5) }}</strong><p>{{ weekday(dueOn) }}, {{ dueOn.slice(0, 4) }}</p>
-        <ul v-if="basket.length" class="spines"><BookSpine v-for="copy in basket" :key="copy.id" :book-id="copy.book_id" :name="copy.book_name"><span>{{ copy.shelf }}</span></BookSpine></ul>
-      </div>
+    <aside class="side-panel" aria-label="Phiếu mượn">
       <div class="slip-pane">
         <template v-if="member">
-          <div class="person"><Avatar :name="member.name" /><p>{{ member.name }}<small>{{ member.member_code ?? 'Chưa cấp mã' }} · {{ member.type_label }}</small></p></div>
+          <div class="person"><Avatar :name="member.name" /><p>{{ member.name }}<small>{{ member.member_code ?? 'Chưa cấp mã' }} · {{ member.type_label }}</small></p>
+            <button type="button" class="btn btn-sm" aria-label="Đổi bạn đọc" @click="restart">Đổi</button></div>
           <div class="quota">
             <template v-if="member.max_books <= 10"><i v-for="n in member.max_books" :key="n" :class="{ taken: n <= member.open_count, picked: n > member.open_count && n <= member.open_count + basket.length }"></i></template>
             <span>Đang giữ {{ member.open_count }}/{{ member.max_books }} cuốn<template v-if="!warning">, còn chọn được {{ Math.max(left, 0) }}</template></span>
           </div>
-          <p v-if="warning" class="alert alert-error">{{ warning }}</p>
+          <p v-if="warning" class="alert alert-error" role="alert">{{ warning }}</p>
           <p v-if="errors.member_id" class="field-error" role="alert">{{ errors.member_id }}</p>
-          <template v-if="member.holds.length">
-            <p><strong>Sách đang giữ chờ nhận</strong></p>
+          <div v-if="member.holds.length">
+            <h3>Sách đang giữ chờ nhận</h3>
             <ul class="plain">
-              <li v-for="hold in member.holds" :key="hold.barcode">{{ hold.book_name }} <span class="spine">{{ hold.barcode }}</span>
-                <small class="sub">đến {{ formatDateTime(hold.expires_at) }}</small></li>
+              <li v-for="hold in member.holds" :key="hold.barcode">{{ hold.book_name }}
+                <small class="sub"><span class="code">{{ hold.barcode }}</span>, giữ đến {{ formatDateTime(hold.expires_at) }}</small></li>
             </ul>
-          </template>
-          <p><button type="button" class="link" @click="restart">Đổi bạn đọc</button></p>
+          </div>
+          <div v-if="dueOn" class="big-date"><p>Trả trước</p><strong>{{ formatDate(dueOn) }}</strong><p>{{ weekday(dueOn) }}</p></div>
           <div class="group">
             <label for="due">Hạn trả</label>
             <input id="due" v-model="dueOn" type="date" class="input" :min="addDays(today(), 1)" :max="latestDue" :aria-invalid="!!errors.due_on" />
@@ -227,11 +254,15 @@ watch(() => route.query.reader, code => {
             <textarea id="note" v-model="note" class="input" rows="2" :maxlength="NOTE_LIMIT"></textarea>
             <p v-if="errors.note" class="field-error">{{ errors.note }}</p>
           </div>
-          <button type="button" class="btn btn-primary btn-block" :disabled="busy || !basket.length || !!warning" @click="save">
-            {{ busy ? 'Đang lưu…' : `Cho mượn ${basket.length || ''} cuốn` }}
-          </button>
+          <div>
+            <button type="button" class="btn btn-primary btn-block" :disabled="!ready" :aria-busy="busy" @click="save">Cho mượn {{ basket.length || '' }} cuốn</button>
+            <p class="keys hint no-touch"><kbd>Ctrl</kbd><kbd>Enter</kbd> để cho mượn</p>
+          </div>
         </template>
-        <p v-else class="muted">Quét thẻ hoặc tìm bạn đọc để bắt đầu.</p>
+        <div v-else>
+          <h2>Phiếu mượn</h2>
+          <p class="muted">Quét thẻ bạn đọc trước, rồi quét mã dán trên từng cuốn. Hạn trả và số cuốn còn được mượn hiện ở đây.</p>
+        </div>
       </div>
     </aside>
   </section>
